@@ -47,11 +47,13 @@ jobs:
       - name: Concat blocks and mux the mix
         run: |
           exec > >(tee assemble.log) 2>&1
+          set -x
           find parts -name 'part-*.mp4' | sort
           N=$(find parts -name 'part-*.mp4' | wc -l)
           echo "blocks downloaded: $N"
           if [ "$N" -ne "$BLOCKS" ]; then echo "missing blocks"; exit 1; fi
           find parts -name 'part-*.mp4' | sort | sed "s|^|file '|; s|$|'|" > concat.txt
+          cat concat.txt
           ffmpeg -y -f concat -safe 0 -i concat.txt -i audio/mix.wav \
             -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 192k -shortest renders/video-1.mp4
           ffprobe -v error -show_entries format=duration -of csv renders/video-1.mp4
