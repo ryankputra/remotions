@@ -33,7 +33,7 @@ jobs:
 
       - run: npm ci
 
-      # software GL (swangle): the runners have no GPU. Two attempts, because a cold runner
+      # software GL (swangle): the runners have no GPU. Three attempts, because a cold runner
       # (asset fetch, model load) fails a block now and then without anything wrong in the code.
       - name: Render block ${{ matrix.idx }}
         env:
@@ -44,19 +44,25 @@ jobs:
           END=$((START + BLOCK - 1))
           if [ "$END" -ge "$TOTAL" ]; then END=$((TOTAL - 1)); fi
           echo "block $P: frames $START-$END"
-          for try in 1 2; do
-            if npx remotion render src/index.ts InvisibleShort "out/part-$P.mp4" \
-                 --gl=swangle --concurrency=3 --timeout=180000 --frames="$START-$END"; then break; fi
-            echo "attempt $try failed, retrying"
+          for try in 1 2 3; do
+            echo "=== attempt $try at $(date -u +%H:%M:%S) ===" | tee -a "render-$P.log"
+            npx remotion render src/index.ts InvisibleShort "out/part-$P.mp4" \
+              --gl=swangle --concurrency=3 --timeout=900000 --frames="$START-$END" 2>&1 | tee -a "render-$P.log"
+            if [ "${PIPESTATUS[0]}" -eq 0 ] && [ -s "out/part-$P.mp4" ]; then exit 0; fi
+            echo "attempt $try failed at $(date -u +%H:%M:%S)" | tee -a "render-$P.log"
             rm -f "out/part-$P.mp4"
           done
-          test -s "out/part-$P.mp4"
+          exit 1
 
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: part-${{ matrix.idx }}
-          path: out/part-*.mp4
+          path: |
+            out/part-*.mp4
+            render-*.log
           retention-days: 3
+          if-no-files-found: warn
 
   assemble:
     needs: render
