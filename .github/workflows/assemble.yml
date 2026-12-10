@@ -1,0 +1,62 @@
+# Assembles the 20 blocks of an existing render run into renders/video-1.mp4 and publishes it as a release,
+# so a run whose blocks all succeeded never has to render again. Dispatch it with run_id, or push this file.
+name: Assemble video
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'render run id (empty = the newest render run)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BLOCKS: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Find the render run
+        id: src
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          RID="${{ inputs.run_id }}"
+          if [ -z "$RID" ]; then
+            RID=$(gh run list --workflow=render.yml --limit=1 --json databaseId --jq '.[0].databaseId')
+          fi
+          echo "run=$RID" >> "$GITHUB_OUTPUT"
+          echo "assembling run $RID"
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: part-*
+          path: parts
+          run-id: ${{ steps.src.outputs.run }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Concat blocks and mux the mix
+        run: |
+          find parts -name 'part-*.mp4' | sort
+          N=$(find parts -name 'part-*.mp4' | wc -l)
+          echo "blocks downloaded: $N"
+          if [ "$N" -ne "$BLOCKS" ]; then echo "missing blocks"; exit 1; fi
+          find parts -name 'part-*.mp4' | sort | sed "s|^|file '|; s|$|'|" > concat.txt
+          ffmpeg -y -f concat -safe 0 -i concat.txt -i audio/mix.wav \
+            -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 192k -shortest renders/video-1.mp4
+          ffprobe -v error -show_entries format=duration -of csv renders/video-1.mp4
+
+      - name: Publish the video
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "video-${{ steps.src.outputs.run }}" renders/video-1.mp4 \
+            --title "Video of run ${{ steps.src.outputs.run }}" --notes "blocks of run ${{ steps.src.outputs.run }}" \
+          || gh release upload "video-${{ steps.src.outputs.run }}" renders/video-1.mp4 --clobber
