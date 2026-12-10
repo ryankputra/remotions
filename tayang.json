@@ -1,0 +1,6 @@
+{
+  "engine": "remotion",
+  "render": ["npx", "remotion", "render", "src/index.ts", "InvisibleShort", "{output}", "--gl=angle"],
+  "install": ["npm", "install"],
+  "readme": "STYLE.md"
+}

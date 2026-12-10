@@ -1,0 +1,35 @@
+# Renders the InvisibleShort composition on a GitHub runner (CPU xvfb) and muxes the mix.
+# Run it from the repo's Actions tab: "Render video" -> Run workflow.
+name: Render video
+
+on:
+  workflow_dispatch:
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      - name: Render picture
+        run: npx remotion render src/index.ts InvisibleShort out/picture.mp4 --gl=angle --concurrency=4
+
+      - name: Mux the mix
+        run: |
+          ffmpeg -y -i out/picture.mp4 -i audio/mix.wav -map 0:v:0 -map 1:a:0 \
+            -c:v copy -c:a aac -b:a 192k -shortest renders/video-1.mp4
+          ffprobe -v error -show_entries format=duration -of csv renders/video-1.mp4
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: video-1
+          path: renders/video-1.mp4
+          retention-days: 7
