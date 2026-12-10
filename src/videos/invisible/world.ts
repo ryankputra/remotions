@@ -20,10 +20,18 @@ const KIT: Record<string, string> = {
   "light-square": "city-kit-roads",
 };
 let kitP: Promise<Kit> | null = null;
+/** each tab loads the ~17 MB of Kenney GLBs on its own; a cold runner can take minutes, so wait long
+ *  (ponytail: raise TIMEOUT when the runners get slower, e.g. more blocks in parallel) */
+const KIT_TIMEOUT = 420_000;
 export const loadKit = () => {
   if (!kitP) {
     const loader = new GLTFLoader();
-    kitP = Promise.all(Object.entries(KIT).map(([n, k]) => loader.loadAsync(staticFile(`kenney/${k}/${n}.glb`)).then((g) => [n, g.scene] as const).catch(() => [n, null] as const)))
+    const one = ([n, k]: [string, string]) =>
+      Promise.race([
+        loader.loadAsync(staticFile(`kenney/${k}/${n}.glb`)).then((g) => [n, g.scene] as const),
+        new Promise<never>((_, rej) => setTimeout(() => rej(new Error(`kenney ${n} load timeout`)), KIT_TIMEOUT)),
+      ]).catch((e) => { console.warn("kit load failed", n, e); return [n, null] as const; });
+    kitP = Promise.all(Object.entries(KIT).map(one))
       .then((list) => Object.fromEntries(list.filter((e) => e[1]).map(([n, s]) => [n, s!])) as Kit);
   }
   return kitP;
