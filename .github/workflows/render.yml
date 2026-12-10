@@ -1,14 +1,22 @@
-# Renders the InvisibleShort composition on a GitHub runner (CPU xvfb) and muxes the mix.
+# Renders InvisibleShort as 10 parallel blocks (matrix) on GitHub runners, then concatenates and muxes the mix.
 # Run it from the repo's Actions tab: "Render video" -> Run workflow.
 name: Render video
 
 on:
   workflow_dispatch:
 
+env:
+  TOTAL: 1338   # frames
+  BLOCKS: 10
+
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 350
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        idx: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
     steps:
       - uses: actions/checkout@v4
 
@@ -19,14 +27,44 @@ jobs:
 
       - run: npm ci
 
-      # the runner has no GPU: software GL (swangle) + a roomier timeout than the default 30 s
-      - name: Render picture
-        run: npx remotion render src/index.ts InvisibleShort out/picture.mp4 --gl=swangle --concurrency=3 --timeout=180000
-
-      - name: Mux the mix
+      # software GL (swangle): the runners have no GPU; a roomy per-frame timeout
+      - name: Render block ${{ matrix.idx }}
+        env:
+          IDX: ${{ matrix.idx }}
         run: |
-          ffmpeg -y -i out/picture.mp4 -i audio/mix.wav -map 0:v:0 -map 1:a:0 \
-            -c:v copy -c:a aac -b:a 192k -shortest renders/video-1.mp4
+          START=$((IDX * 134))
+          END=$((START + 133))
+          if [ "$END" -gt $((TOTAL - 1)) ]; then END=$((TOTAL - 1)); fi
+          echo "block frames $START-$END"
+          npx remotion render src/index.ts InvisibleShort "out/part-${IDX}.mp4" \
+            --gl=swangle --concurrency=3 --timeout=180000 --frames="$START-$END"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: part-${{ matrix.idx }}
+          path: out/part-${{ matrix.idx }}.mp4
+          retention-days: 3
+
+  assemble:
+    needs: render
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: part-*
+          path: parts
+
+      - name: Concat blocks and mux the mix
+        run: |
+          N=$(find parts -name 'part-*.mp4' | wc -l)
+          echo "blocks downloaded: $N"
+          if [ "$N" -ne 10 ]; then echo "missing blocks"; exit 1; fi
+          find parts -name 'part-*.mp4' | sort | sed "s|^|file '|; s|$|'|" > concat.txt
+          ffmpeg -y -f concat -safe 0 -i concat.txt -i audio/mix.wav \
+            -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 192k -shortest renders/video-1.mp4
           ffprobe -v error -show_entries format=duration -of csv renders/video-1.mp4
 
       - uses: actions/upload-artifact@v4
