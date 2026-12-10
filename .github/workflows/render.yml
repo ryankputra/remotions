@@ -1,48 +1,61 @@
-# Renders InvisibleShort as 10 parallel blocks (matrix) on GitHub runners, then concatenates and muxes the mix.
-# Run it from the repo's Actions tab: "Render video" -> Run workflow.
+# Renders InvisibleShort as small parallel blocks on GitHub runners, then concatenates and muxes the mix.
+# Run it from the Actions tab ("Render video" -> Run workflow), or by pushing a change to this file.
 name: Render video
 
 on:
   workflow_dispatch:
+  push:
+    paths: ['.github/workflows/render.yml']
+
+permissions:
+  contents: write   # the assemble job publishes the video as a release asset
 
 env:
   TOTAL: 1338   # frames
-  BLOCKS: 10
+  BLOCK: 67     # frames per job (~1 h on a software-GL runner, small enough to retry cheaply)
+  BLOCKS: 20
 
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 340
+    timeout-minutes: 170
     strategy:
       fail-fast: false
       matrix:
-        idx: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+        idx: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
 
       - run: npm ci
 
-      # software GL (swangle): the runners have no GPU; a roomy per-frame timeout
+      # software GL (swangle): the runners have no GPU. Two attempts, because a cold runner
+      # (asset fetch, model load) fails a block now and then without anything wrong in the code.
       - name: Render block ${{ matrix.idx }}
         env:
           IDX: ${{ matrix.idx }}
         run: |
-          START=$((IDX * 134))
-          END=$((START + 133))
-          if [ "$END" -gt $((TOTAL - 1)) ]; then END=$((TOTAL - 1)); fi
-          echo "block frames $START-$END"
-          npx remotion render src/index.ts InvisibleShort "out/part-${IDX}.mp4" \
-            --gl=swangle --concurrency=3 --timeout=180000 --frames="$START-$END"
+          printf -v P '%02d' $IDX
+          START=$((IDX * BLOCK))
+          END=$((START + BLOCK - 1))
+          if [ "$END" -ge "$TOTAL" ]; then END=$((TOTAL - 1)); fi
+          echo "block $P: frames $START-$END"
+          for try in 1 2; do
+            if npx remotion render src/index.ts InvisibleShort "out/part-$P.mp4" \
+                 --gl=swangle --concurrency=3 --timeout=180000 --frames="$START-$END"; then break; fi
+            echo "attempt $try failed, retrying"
+            rm -f "out/part-$P.mp4"
+          done
+          test -s "out/part-$P.mp4"
 
       - uses: actions/upload-artifact@v4
         with:
           name: part-${{ matrix.idx }}
-          path: out/part-${{ matrix.idx }}.mp4
+          path: out/part-*.mp4
           retention-days: 3
 
   assemble:
@@ -61,7 +74,7 @@ jobs:
         run: |
           N=$(find parts -name 'part-*.mp4' | wc -l)
           echo "blocks downloaded: $N"
-          if [ "$N" -ne 10 ]; then echo "missing blocks"; exit 1; fi
+          if [ "$N" -ne "$BLOCKS" ]; then echo "missing blocks"; exit 1; fi
           find parts -name 'part-*.mp4' | sort | sed "s|^|file '|; s|$|'|" > concat.txt
           ffmpeg -y -f concat -safe 0 -i concat.txt -i audio/mix.wav \
             -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 192k -shortest renders/video-1.mp4
@@ -72,3 +85,12 @@ jobs:
           name: video-1
           path: renders/video-1.mp4
           retention-days: 7
+
+      # a public download link, so the finished video can be pulled without a GitHub login
+      - name: Publish the video
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "render-${{ github.run_number }}" renders/video-1.mp4 \
+            --title "Render ${{ github.run_number }}" --notes "${{ github.sha }}" \
+          || gh release upload "render-${{ github.run_number }}" renders/video-1.mp4 --clobber
