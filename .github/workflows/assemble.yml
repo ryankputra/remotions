@@ -9,6 +9,8 @@ on:
         description: 'render run id (empty = the newest render run)'
         required: false
         default: ''
+  push:
+    paths: ['.github/workflows/assemble.yml']
 
 permissions:
   contents: write
@@ -44,6 +46,7 @@ jobs:
 
       - name: Concat blocks and mux the mix
         run: |
+          exec > >(tee assemble.log) 2>&1
           find parts -name 'part-*.mp4' | sort
           N=$(find parts -name 'part-*.mp4' | wc -l)
           echo "blocks downloaded: $N"
@@ -60,3 +63,11 @@ jobs:
           gh release create "video-${{ steps.src.outputs.run }}" renders/video-1.mp4 \
             --title "Video of run ${{ steps.src.outputs.run }}" --notes "blocks of run ${{ steps.src.outputs.run }}" \
           || gh release upload "video-${{ steps.src.outputs.run }}" renders/video-1.mp4 --clobber
+
+      - name: Publish the assemble log
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "log-${{ steps.src.outputs.run }}" assemble.log --title "Assemble log" --notes "assemble failed" \
+          || gh release upload "log-${{ steps.src.outputs.run }}" assemble.log --clobber
