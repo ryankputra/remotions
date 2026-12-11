@@ -66,16 +66,17 @@ export class Actor {
   bind() { const t = this.r?.tex; if (t) { this.mat.map = t; } }
 }
 export class Fx {
-  mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; soft: THREE.MeshBasicMaterial; r: Req | null = null;
+  mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; soft: THREE.MeshBasicMaterial; mul: THREE.MeshBasicMaterial; r: Req | null = null;
   constructor(parent: THREE.Object3D) {
     this.mat = new THREE.MeshBasicMaterial({ map: blank, alphaTest: 0.5, side: THREE.DoubleSide });
     this.soft = new THREE.MeshBasicMaterial({ map: blank, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+    this.mul = blobMaterial(blank); // contact shadow: multiplies the ground instead of painting a white quad on it
     this.mesh = new THREE.Mesh(CARD, this.mat);
     this.mesh.visible = false; this.mesh.layers.set(NOINK);
     parent.add(this.mesh);
   }
-  use(soft: boolean) { this.mesh.material = soft ? this.soft : this.mat; }
-  bind() { const t = this.r?.tex; if (t) { this.mat.map = t; this.soft.map = t; } }
+  use(kind: "hard" | "soft" | "mul") { this.mesh.material = kind === "soft" ? this.soft : kind === "mul" ? this.mul : this.mat; }
+  bind() { const t = this.r?.tex; if (t) { this.mat.map = t; this.soft.map = t; this.mul.map = t; } }
 }
 
 // ---------------- placements ----------------
@@ -84,7 +85,7 @@ export type Place = {
   scale?: number; mirror?: boolean; yaw?: number; roll?: number; size?: [number, number, number];
 };
 export type FxPlace = { key: string; cw: number; ch: number; draw: (p: Pen) => void; x: number; y: number; z: number; w: number; h: number;
-  flat?: boolean; rot?: number; soft?: boolean; up?: boolean; yaw?: number };
+  flat?: boolean; rot?: number; soft?: boolean; mul?: boolean; up?: boolean; yaw?: number };
 export type CamInfo = { pos: THREE.Vector3; right: THREE.Vector3 };
 
 const hh = (i: number, s = 0) => { const v = Math.sin(i * 127.1 + s * 311.7) * 43758.5453; return v - Math.floor(v); };
@@ -117,7 +118,7 @@ const person = (cam: CamInfo, who: Who, x: number, y: number, z: number, mirror:
 /** a contact shadow on the flat top of the planet (only where the ground is really flat, near the pole) */
 const CONTACT = "#4b4658";
 const blob = (out: Stage, x: number, y: number, z: number, sc = 1) =>
-  out.fx.push({ key: `b|${CONTACT}`, cw: 128, ch: 128, draw: (p) => fxContact(p, CONTACT), x, y: y + 0.02, z, w: 0.55 * sc, h: 0.42 * sc, flat: true, rot: 0 });
+  out.fx.push({ key: `b|${CONTACT}`, cw: 128, ch: 128, draw: (p) => fxContact(p, CONTACT), x, y: y + 0.02, z, w: 0.55 * sc, h: 0.42 * sc, flat: true, rot: 0, mul: true });
 
 export type Stage = { places: Place[]; fx: FxPlace[] };
 

@@ -49,8 +49,18 @@ const planetTex = () => ctex("planet", 2048, 1024, (g, rnd) => {
     const y = rnd() * 1024, w = 120 + rnd() * 420, h = 6 + rnd() * 16;
     g.beginPath(); g.ellipse(rnd() * 2048, y, w, h, 0, 0, Math.PI * 2); g.fill();
   }
-  // ice caps
-  g.fillStyle = ICE; g.fillRect(0, 0, 2048, Y(78)); g.fillRect(0, Y(-72), 2048, 1024 - Y(-72));
+  // the top of the sphere is where the hero and the crowd stand: paint it as a green field, not an ice disc
+  g.fillStyle = LAND; g.fillRect(0, 0, 2048, Y(78));
+  for (let i = 0; i < 200; i++) { // soft grass drifts, so the near ground is not a blank sheet
+    const y = rnd() * Y(77), x = rnd() * 2048;
+    g.globalAlpha = 0.10 + 0.16 * rnd();
+    g.fillStyle = rnd() > 0.45 ? LAND2 : "#8dd478";
+    g.beginPath(); g.ellipse(x, y, 30 + rnd() * 170, 8 + rnd() * 26, 0, 0, Math.PI * 2); g.fill();
+  }
+  g.globalAlpha = 1;
+  g.fillStyle = "#1b5a3c"; g.fillRect(0, Y(78) - 3, 2048, 7);   // the coast of the polar field
+  // ice: only Antarctica
+  g.fillStyle = ICE; g.fillRect(0, Y(-72), 2048, 1024 - Y(-72));
   const land = (pts: [number, number][], fill: string) => {
     g.beginPath();
     pts.forEach(([lo, la], i) => (i ? g.lineTo(X(lo), Y(la)) : g.moveTo(X(lo), Y(la))));
@@ -129,8 +139,6 @@ export class World {
     // ---- the planet ----
     const planet = new THREE.Mesh(new THREE.SphereGeometry(R, 192, 96), twoTone(new THREE.MeshLambertMaterial({ map: planetTex() })));
     planet.position.set(0, -R, 0); planet.receiveShadow = true;
-    // the camera looks down at the top of the sphere, so tilt the map: the visible cap is Africa/Europe, not the ice pole
-    planet.rotation.set(THREE.MathUtils.degToRad(65), THREE.MathUtils.degToRad(-20), 0);
     R3.add(planet);
     // a dark backing sphere: nothing behind the horizon shows through
 
@@ -151,7 +159,9 @@ export class World {
         rt.crossVectors(up, nrm); if (rt.lengthSq() < 1e-4) rt.set(1, 0, 0); rt.normalize();
         up2.crossVectors(nrm, rt).normalize();
         const h = 1.9 + 0.5 * ((n * 0.7548776662) % 1);
-        m.makeBasis(rt.clone().multiplyScalar(0.62 * h), up2.clone().multiplyScalar(h), nrm);
+        // leave the polar field clear for the near cast (their cards stand upright; instanced ones would lie flat there)
+        const k = z > 0.965 ? 0 : 1;
+        m.makeBasis(rt.clone().multiplyScalar(0.62 * h * k), up2.clone().multiplyScalar(h * k), nrm);
         m.setPosition(nrm.x * R, nrm.y * R - R, nrm.z * R);
         im.setMatrixAt(i, m);
       }
@@ -279,7 +289,7 @@ export class World {
     for (const p of st.fx) {
       const e2 = this.fx(fi++);
       e2.r = this.pool.req(p.key, p.cw, p.ch, 1, p.draw);
-      e2.use(!!p.soft);
+      e2.use(p.mul ? "mul" : p.soft ? "soft" : "hard");
       e2.mesh.visible = true;
       e2.mesh.position.set(p.x, p.y, p.z);
       if (p.flat) e2.mesh.rotation.set(-Math.PI / 2, 0, p.rot ?? 0);

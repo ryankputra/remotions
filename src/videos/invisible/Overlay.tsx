@@ -115,16 +115,12 @@ const Composition: React.FC<{ f: number }> = ({ f }) => {
         const x0 = x; x += w;
         return <rect key={i} x={x0} y={-70} width={w} height={124} fill={col} stroke={INK} strokeWidth={6} />;
       })}
-      {GAS.map(([name, pct], i) => {
-        const cx = -390 + (780 * GAS.slice(0, i).reduce((s, [, p]) => s + p, 0) + (780 * pct) / 2) / 100;
-        const w = 54 + name.length * 22;
-        return (
-          <g key={name} transform={`translate(${cx} 96)`}>
-            <rect x={-w / 2} y={-26} width={w} height={52} rx={26} fill={i === 3 ? "#7cc46a" : "#ffffff"} stroke={INK} strokeWidth={6} />
-            <text x={0} y={14} textAnchor="middle" fontFamily={FONT} fontSize={30} fill={INK}>{name}</text>
-          </g>
-        );
-      })}
+      {GAS.map(([name], i) => (
+        <g key={name} transform={`translate(${-315 + i * 210} 96)`}>
+          <rect x={-100} y={-27} width={200} height={54} rx={27} fill={i === 3 ? "#7cc46a" : "#ffffff"} stroke={INK} strokeWidth={6} />
+          <text x={0} y={12} textAnchor="middle" fontFamily={FONT} fontSize={29} fill={INK}>{name}</text>
+        </g>
+      ))}
     </g>
   );
 };
@@ -197,8 +193,8 @@ const Ending: React.FC<{ f: number }> = ({ f }) => {
   const k = popK(f, a);
   return (
     <g transform={`translate(540 1480) scale(${k})`} opacity={Math.min(1, k * 1.4)}>
-      <rect x={-390} y={-86} width={780} height={172} rx={86} fill={CREAM} stroke={INK} strokeWidth={11} />
-      <text x={0} y={36} textAnchor="middle" fontFamily={FONT} fontSize={72} fill={INK}>BUMI: BAIK-BAIK SAJA</text>
+      <rect x={-430} y={-86} width={860} height={172} rx={86} fill={CREAM} stroke={INK} strokeWidth={11} />
+      <text x={0} y={32} textAnchor="middle" fontFamily={FONT} fontSize={60} fill={INK}>BUMI: BAIK-BAIK SAJA</text>
     </g>
   );
 };
