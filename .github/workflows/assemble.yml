@@ -22,7 +22,7 @@ jobs:
     timeout-minutes: 30
     env:
       BLOCKS: 20
-      TOTAL: 1338
+      TOTAL: 1183
     steps:
       - uses: actions/checkout@v4
 

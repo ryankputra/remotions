@@ -1,49 +1,59 @@
-// The water what-if short's timeline. Voice: voice/voice.mp3 (44.5 s, Pak Imam). Word times in seconds from
-// voice/words.json (whisper base, hand-checked against the audio). 30 fps. No holds: the voice has its own pauses.
+// Timeline for "Kalau 8 Miliar Orang Kentut Barengan?". Voice: the user's own recording, public/voice.mp3
+// (38.92 s, one continuous take, played once). No word list: the beats sit on the narrator's pauses
+// (ffmpeg silencedetect), 30 fps, and the picture stops 0.5 s after the last word.
 export const FPS = 30;
-export const TOTAL = Math.round(44.6 * FPS); // 1338
+export const VOICE_S = 38.92;
+export const TAIL_S = 0.5;
+export const TOTAL = Math.round((VOICE_S + TAIL_S) * FPS); // 1183 frames = 39.43 s
 export type V3 = [number, number, number];
 export const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 export const smooth = (x: number) => { const u = clamp01(x); return u * u * (3 - 2 * u); };
 export const F = (sec: number) => Math.round(sec * FPS);
-const s = (f: number) => f / FPS;
 
-// ---------------- places (metres, y up, ground 0; sets far apart) ----------------
-export const KITCHEN: V3 = [1400, 0, 0];       // hook + day 1 + day 5 (kitchen with the counter)
-export const YOU: V3 = [1400.6, 0, -0.9];      // the hero's standing spot in the kitchen
-export const HALL: V3 = [0, 0, 0];             // day 3: hallway to the bathroom
-export const WC: V3 = [6.5, 0, 0];             // day 3: bathroom corner
-export const STREET: V3 = [700, 0, 0];         // day 7: street in front of the neighbour's house
-export const HOUSE_N: V3 = [706, 0, -9];       // the neighbour's house (gets a water blast)
-/** the toilet spot in the bathroom (facing +z), the hero stands here when the voice says "kamar mandi" */
-export const TOILET: V3 = [6.5, 0, -0.6];
+/** the narrator's phrase starts (s), from silencedetect -27dB:d=0.12 on the mp3 */
+export const W = {
+  satu: 1.48,        // "satu orang..."
+  flash: 4.15,       // end of the hook
+  miliar: 7.14,      // "...8 miliar orang"
+  hitung: 11.08,     // the multiplication
+  juta: 13.65,       // "8 juta meter kubik"
+  kolam: 16.39,      // "3.200 kolam renang"
+  campur: 19.56,     // composition of the gas
+  sepertiga: 21.70,  // only a third carry methane makers
+  hz: 26.33,         // the sound, 30-130 Hz
+  turn: 32.22,       // the serious turn
+  aman: 36.04,       // the twist back to the viewer
+};
+
+export const R = 60;                        // the mini planet's radius (metres); its top touches y = 0
+export const GLOBE: V3 = [0, -R, 0];        // the planet's centre: every place is a point on its surface
 
 export type Light = "day" | "golden" | "grey";
-export type Set = "kitchen" | "hall" | "street";
-export type ShotDef = { id: number; a: number; b: number; light: Light; set: Set; sunAz?: number; sunEl?: number; showSun?: boolean };
-export const SHOTS: ShotDef[] = [
-  { id: 1, a: F(0), b: F(6.4), light: "day", set: "kitchen", sunAz: 120, sunEl: 35 },        // hook: WHAT IF?
-  { id: 2, a: F(6.4), b: F(13.9), light: "day", set: "kitchen", sunAz: 110, sunEl: 40 },     // day 1: segar
-  { id: 3, a: F(13.9), b: F(19.4), light: "day", set: "hall", sunAz: 100, sunEl: 45 },       // day 3: racun keluar
-  { id: 4, a: F(19.4), b: F(22.4), light: "day", set: "hall", sunAz: 100, sunEl: 45 },       // day 3: badan ringan
-  { id: 5, a: F(22.4), b: F(29.7), light: "day", set: "kitchen", sunAz: 120, sunEl: 30 },    // day 5: perut kaya galon
-  { id: 6, a: F(29.7), b: F(33.4), light: "day", set: "kitchen", sunAz: 130, sunEl: 25 },    // day 5: lompat, air kocok
-  { id: 7, a: F(33.4), b: F(38.5), light: "golden", set: "street", sunAz: 155, sunEl: 10 },  // day 7: tingkat dewa
-  { id: 8, a: F(38.5), b: F(42.5), light: "golden", set: "street", sunAz: 155, sunEl: 10 },  // day 7: bersin -> semprot
-  { id: 9, a: F(42.5), b: TOTAL, light: "golden", set: "street", sunAz: 155, sunEl: 10 },    // twist: timbuk tetangga
-];
-export const XFADE: Record<number, number> = { 2: 8, 3: 8, 5: 10, 7: 10, 8: 8, 9: 8 };
-export const FLASH_AT = F(6.4);
-/** word onsets in seconds, straight from voice/words.json (whisper base) */
-export const W = {
-  disiplin: 2.14, minum: 2.6, liter: 2.88, minggu: 5.28, penuh: 5.64,
-  day1: 6.6, segar: 9.02, kulit: 9.76, fokus: 10.92, meta: 11.92,
-  day3: 14.16, racun: 15.12, mandi: 18.92, bertenaga: 21.66,
-  day5: 23.18, kapasitas: 23.86, evolusi: 25.66, perut: 27.4, galon: 28.7,
-  lompat: 30.48, suara: 31.48, kocok: 31.92,
-  day7: 33.88, dewa: 35.82, bersin: 36.9, semprot: 39.4, fire: 41.66,
-  bobol: 42.84, timbuk: 43.16, tetangga: 43.64,
+export type ShotDef = {
+  id: number; a: number; b: number; light: Light;
+  sunAz?: number; sunEl?: number; showSun?: boolean;
+  /** how far the green gas shell has grown (0 = none, 1 = full) */
+  gas: number;
+  /** near crowd scale (1 = the usual cast, 0 = none) */
+  crowd?: number;
+  fogNear?: number; fogFar?: number;
 };
+export const SHOTS: ShotDef[] = [
+  { id: 1, a: F(0), b: F(4.15), light: "day", sunAz: 120, sunEl: 34, gas: 0 },                                  // hook: the whole crowd holds it in
+  { id: 2, a: F(4.15), b: F(7.14), light: "day", sunAz: 115, sunEl: 36, gas: 0 },                               // one person
+  { id: 3, a: F(7.14), b: F(11.08), light: "day", sunAz: 110, sunEl: 42, gas: 0 },                              // 8 billion of them
+  { id: 4, a: F(11.08), b: F(13.65), light: "day", sunAz: 100, sunEl: 46, gas: 0.15, fogNear: 120, fogFar: 1200 }, // the planet from outside
+  { id: 5, a: F(13.65), b: F(16.39), light: "day", sunAz: 95, sunEl: 40, gas: 0.4, fogNear: 120, fogFar: 1200 },   // the volume
+  { id: 6, a: F(16.39), b: F(19.58), light: "day", sunAz: 90, sunEl: 38, gas: 0.55, fogNear: 120, fogFar: 1200 },  // 3,200 pools
+  { id: 7, a: F(19.58), b: F(21.70), light: "day", sunAz: 125, sunEl: 40, gas: 0.55 },                             // what the gas is made of
+  { id: 8, a: F(21.70), b: F(26.33), light: "day", sunAz: 130, sunEl: 44, gas: 0.6 },                              // only a third of them
+  { id: 9, a: F(26.33), b: F(32.22), light: "golden", sunAz: 150, sunEl: 12, gas: 0.7 },                           // the sound
+  { id: 10, a: F(32.22), b: F(36.04), light: "grey", sunAz: 150, sunEl: 22, gas: 0.9, fogNear: 120, fogFar: 900 },  // the turn: it goes up
+  { id: 11, a: F(36.04), b: TOTAL, light: "day", sunAz: 120, sunEl: 34, gas: 0.98 },                               // the twist back to the viewer
+];
+/** crossfades on the shots that stay in the same place (hard cuts on the big jumps) */
+export const XFADE: Record<number, number> = { 2: 6, 8: 8, 11: 10 };
+export const FLASH_AT = F(4.15);
 
 export const shotAt = (f: number) => SHOTS.find((x) => f >= x.a && f < x.b) ?? SHOTS[SHOTS.length - 1];
 export const layersAt = (f: number): { id: number; alpha: number }[] => {
@@ -54,65 +64,56 @@ export const layersAt = (f: number): { id: number; alpha: number }[] => {
   return [{ id: shotAt(f).id, alpha: 1 }];
 };
 
-// ---------------- story state ----------------
-/** the world dimming during the twist (0 normal .. 1 dark): the sneeze blast moment */
-export const fadeAt = (f: number) => (f >= F(W.bersin) && f < F(W.bersin) + 4 ? 0.2 : 0);
-
-// ---------------- camera ----------------
+// ---------------- camera: every hold creeps in, every move glides ----------------
 export type Cam = { pos: V3; look: V3; fov: number; roll: number };
-type Shot = Partial<Cam> & { pos: V3; look: V3 };
-type Key = { f: number; dur?: number; cut?: boolean; s: (f: number) => Shot };
-export const glide = (u: number) => { const x = clamp01(u); return x * x * x * (x * (6 * x - 15) + 10); };
-const mix = (a: Cam, b: Cam, k: number): Cam => ({
-  pos: a.pos.map((v, i) => v + (b.pos[i] - v) * k) as V3, look: a.look.map((v, i) => v + (b.look[i] - v) * k) as V3,
-  fov: a.fov + (b.fov - a.fov) * k, roll: a.roll + (b.roll - a.roll) * k,
-});
-const full = (c: Shot): Cam => ({ fov: 40, roll: 0, ...c });
-const run = (keys: Key[], f: number) => {
-  let cur = full(keys[0].s(f));
-  for (let i = 1; i < keys.length; i++) {
-    const k = keys[i];
-    if (f < k.f) break;
-    cur = k.cut ? full(k.s(f)) : mix(cur, full(k.s(f)), glide((f - k.f) / (k.dur ?? 24)));
+type CamKey = { pos: V3; look: V3; fov?: number; roll?: number; creep?: number };
+const glide = (u: number) => { const x = clamp01(u); return x * x * x * (x * (6 * x - 15) + 10); };
+const mix3 = (a: V3, b: V3, k: number): V3 => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+/** camera A -> B across the shot, plus a slow creep toward the subject (a hold never sits still) */
+const CAM: Record<number, [CamKey, CamKey]> = {
+  1: [{ pos: [2.4, 2.6, 7.8], look: [0, 1.3, -1.2], fov: 44, roll: -0.012 }, { pos: [1.9, 2.2, 6.0], look: [0, 1.25, -1.4], fov: 42, roll: -0.008, creep: 0.1 }],
+  2: [{ pos: [1.3, 1.95, 4.2], look: [0, 1.45, 0], fov: 42 }, { pos: [0.9, 1.8, 3.2], look: [0, 1.5, 0], fov: 40, creep: 0.06 }],
+  3: [{ pos: [2.2, 2.2, 5.2], look: [0, 1.2, -3], fov: 44 }, { pos: [5.5, 11.0, 20.0], look: [0, -1.0, -10], fov: 44 }],
+  4: [{ pos: [8, 34, 92], look: [0, -8, 0], fov: 40 }, { pos: [4, 30, 84], look: [0, -8, 0], fov: 40, creep: 0.08 }],
+  5: [{ pos: [58, 30, 66], look: [0, -10, 0], fov: 38 }, { pos: [70, 26, 52], look: [0, -10, 0], fov: 38, creep: 0.05 }],
+  6: [{ pos: [40, 34, 74], look: [0, -6, 0], fov: 40 }, { pos: [30, 30, 70], look: [0, -6, 0], fov: 40, creep: 0.06 }],
+  7: [{ pos: [3.0, 3.4, 9.5], look: [0, 0.9, -5], fov: 42 }, { pos: [2.0, 3.0, 8.2], look: [0, 0.8, -5.5], fov: 42, creep: 0.05 }],
+  8: [{ pos: [1.5, 2.1, 5.0], look: [0, 1.35, -1.5], fov: 42 }, { pos: [1.0, 1.9, 3.9], look: [0, 1.4, -1.8], fov: 41, creep: 0.07 }],
+  9: [{ pos: [-8.5, 2.4, 12.5], look: [2.0, 1.2, 0], fov: 44, roll: 0.012 }, { pos: [-6.0, 2.2, 10.0], look: [2.4, 1.2, 0], fov: 42, creep: 0.05 }],
+  10: [{ pos: [4, 12, 26], look: [0, -1, -4], fov: 44 }, { pos: [6, 26, 52], look: [0, -4, -6], fov: 42 }],
+  11: [{ pos: [2.0, 2.4, 5.6], look: [0, 1.45, -1.0], fov: 43 }, { pos: [1.5, 2.0, 4.4], look: [0, 1.4, -1.2], fov: 41, creep: 0.07 }],
+};
+export const camAt = (id: number, f: number): Cam => {
+  const s = SHOTS[id - 1], [A, B] = CAM[id];
+  const u = s.b > s.a ? clamp01((f - s.a) / (s.b - s.a)) : 1;
+  const k = glide(u);
+  const c: Cam = { pos: mix3(A.pos, B.pos, k), look: mix3(A.look, B.look, k), fov: (A.fov ?? 40) + ((B.fov ?? 40) - (A.fov ?? 40)) * k, roll: (A.roll ?? 0) + ((B.roll ?? 0) - (A.roll ?? 0)) * k };
+  if (B.creep) { // the last bit of the hold keeps pushing in
+    const p = Math.exp(-B.creep * Math.max(0, f - (s.a + (s.b - s.a) * 0.55)));
+    c.pos = [c.look[0] + (c.pos[0] - c.look[0]) * p, c.look[1] + (c.pos[1] - c.look[1]) * p, c.look[2] + (c.pos[2] - c.look[2]) * p];
   }
-  return cur;
+  return c;
 };
-const pushK = (f: number, f0: number, rate: number, punch = 0, n = 35) => {
-  const x = Math.max(0, f - f0);
-  let v = rate * x;
-  if (punch > rate) for (let i = 0; i < Math.min(x, n); i++) v += (punch - rate) * Math.max(0, Math.min(1, (i + 0.5) / 8, (n - i - 0.5) / 8));
-  return Math.max(0.55, Math.exp(-v));
-};
-const dolly = (pos: V3, look: V3, k: number, rest: Partial<Cam> = {}): Shot =>
-  ({ pos: [look[0] + (pos[0] - look[0]) * k, look[1] + (pos[1] - look[1]) * k, look[2] + (pos[2] - look[2]) * k], look, ...rest });
 
-const [kx, , kz] = YOU, [hx, , hz] = HALL, [wx, , wz] = WC, [sx2, , sz2] = STREET;
-const C: Record<number, Key[]> = {
-  1: [{ f: F(0), s: (f) => dolly([kx + 0.2, 1.5, kz + 3.4], [kx, 1.2, kz], pushK(f, F(0), 0.0022, 0.005, 14), { fov: 44, roll: -0.015 }) }],
-  2: [{ f: F(6.4), s: (f) => dolly([kx + 1.4, 1.5, kz + 2.6], [kx, 1.25, kz], pushK(f, F(6.4), 0.0018), { fov: 42 }) },
-      { f: F(W.kulit), cut: true, s: (f) => dolly([kx + 0.7, 1.7, kz + 1.6], [kx + 0.05, 1.45, kz], pushK(f, F(W.kulit), 0.002), { fov: 40 }) }],
-  3: [{ f: F(13.9), s: (f) => dolly([hx + 1.2, 1.5, hz + 3.8], [hx + 2.4, 1.2, hz], pushK(f, F(13.9), 0.002), { fov: 44 }) }],
-  4: [{ f: F(19.4), s: (f) => dolly([wx + 1.6, 1.5, wz + 4.4], [wx - 0.3, 1.1, wz], pushK(f, F(19.4), 0.0022, 0.004, 12), { fov: 46, roll: 0.02 }) }],
-  5: [{ f: F(22.4), s: (f) => dolly([kx - 0.4, 1.4, kz + 3.2], [kx, 1.15, kz], pushK(f, F(22.4), 0.002), { fov: 44 }) },
-      { f: F(W.galon), dur: 30, s: (f) => dolly([kx + 0.25, 1.3, kz + 2.75], [kx, 1.2, kz], pushK(f, F(W.galon), 0.0014), { fov: 40 }) }],
-  6: [{ f: F(29.7), s: (f) => dolly([kx + 1.8, 1.7, kz + 3.6], [kx, 1.3, kz], pushK(f, F(29.7), 0.0022), { fov: 46 }) }],
-  7: [{ f: F(33.4), s: (f) => dolly([sx2 + 1.6, 1.6, sz2 + 4.6], [sx2, 1.3, sz2], pushK(f, F(33.4), 0.0018), { fov: 46 }) }],
-  8: [{ f: F(38.5), s: (f) => dolly([sx2 + 1.3, 1.72, sz2 + 4.0], [sx2 + 0.3, 1.42, sz2], pushK(f, F(38.5), 0.002, 0.01, 10), { fov: 46 }) }],
-  9: [{ f: F(42.5), s: (f) => dolly([sx2 + 2.6, 1.8, sz2 + 5.6], [sx2 + 5.6, 1.7, sz2 - 4.4], pushK(f, F(42.5), 0.0018), { fov: 46, roll: 0.02 }) }],
-};
-export const camAt = (id: number, f: number): Cam => run(C[id], f);
-export type Dof = { f: number; dur?: number; cInf: number; focus?: (f: number) => V3 };
+// ---------------- depth of field (thin lens): cInf = circle of confusion at infinity, in px at 1080 wide ----------------
+export type Dof = { f: number; cInf: number; focus?: (f: number) => V3 };
 export const DOF: Dof[] = [
-  { f: F(0), cInf: 9, focus: () => [kx, 1.2, kz] }, { f: F(6.4), cInf: 8 }, { f: F(W.kulit), cInf: 12 }, { f: F(13.9), cInf: 9 },
-  { f: F(19.4), cInf: 11 }, { f: F(22.4), cInf: 8 }, { f: F(W.galon), cInf: 12 }, { f: F(29.7), cInf: 8 }, { f: F(33.4), cInf: 9 },
-  { f: F(38.5), cInf: 13 }, { f: F(42.5), cInf: 9 },
+  { f: F(0), cInf: 9, focus: () => [0, 1.2, 0] },
+  { f: F(4.15), cInf: 12, focus: () => [0, 1.4, 0] },
+  { f: F(7.14), cInf: 6, focus: () => [0, 0.6, -2] },
+  { f: F(11.08), cInf: 3, focus: () => [0, -8, 0] },
+  { f: F(13.65), cInf: 3, focus: () => [0, -8, 0] },
+  { f: F(16.39), cInf: 3, focus: () => [0, 1.2, 0] },
+  { f: F(19.58), cInf: 7, focus: () => [0, 1.2, 0] },
+  { f: F(21.7), cInf: 11, focus: () => [0, 1.3, 0] },
+  { f: F(26.33), cInf: 10, focus: () => [0, 1.2, 0] },
+  { f: F(32.22), cInf: 5, focus: () => [0, -2, 0] },
+  { f: F(36.04), cInf: 10, focus: () => [0, 1.3, 0] },
 ];
 export const dofAt = (f: number) => {
   let i = 0; while (i + 1 < DOF.length && f >= DOF[i + 1].f) i++;
-  const d = DOF[i], p = DOF[Math.max(0, i - 1)];
-  const k = d.dur ? Math.min(1, (f - d.f) / d.dur) : 1;
-  return { cInf: p.cInf + (d.cInf - p.cInf) * k, focus: d.focus };
+  return DOF[i];
 };
-export type Fg = { a: number; b: number; kit: string; pos: V3; s?: number; yaw?: number };
-export const FOREGROUND: Fg[] = [];
-export const D0 = 0;
+
+/** the world dims for the serious turn (the gas going up), 0 = normal */
+export const fadeAt = (f: number) => (f >= F(W.turn) && f < F(W.aman) ? smooth((f - F(W.turn)) / 16) * 0.75 : f >= F(W.aman) ? 0.75 * (1 - smooth((f - F(W.aman)) / 10)) : 0);

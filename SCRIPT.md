@@ -1,44 +1,40 @@
-# What If Minum 2 Liter Air Tiap Hari?
+# Kalau 8 Miliar Orang Kentut Barengan?
 
-Gaya: Cartoon 3D what-if · 9:16 · ±35 detik · Bahasa Indonesia
+Gaya: Cartoon 3D what-if · 9:16 · 1080×1920 · 30 fps · **39,43 detik** · Bahasa Indonesia
 
-## Fakta (semua nyata, bisa dicek)
-1. 2 liter/hari = 8 gelas, anjuran Kemenkes RI untuk orang dewasa (kebutuhan total ±2,5–3,7 L termasuk dari makanan).
-2. Otak ±73% air; dehidrasi ringan 1–2% berat tubuh sudah menurunkan fokus dan mood (review dehidrasi & kognisi, 2012).
-3. 500 ml air sebelum makan → makan lebih sedikit; studi 12 minggu (Dennis et al., *Obesity* 2010) menunjukkan ±2 kg penurunan berat tambahan.
-4. Ginjal menyaring ±180 liter cairan per hari; minum cukup air membantu mencegah batu ginjal (NIDDK/NIH).
-5. Dehidrasi membuat kulit kering dan tampak lelah; hidrasi cukup menjaga elastisitas kulit.
+Narasi: **satu-satunya** suara utama adalah rekaman pemilik akun (`voice/voice.mp3`, 38,92 detik),
+diputar sekali dari awal sampai habis — bukan loop, bukan musik latar, tanpa narator AI. Gambar
+berhenti 0,5 detik setelah kata terakhir. Di bawahnya hanya skor komik dan efek suara synth, tidak
+pernah menutupi suara narator.
 
-## Skrip (±130 kata, ±35 detik)
+Batas waktu tiap adegan diambil dari jeda napas di rekaman (silencedetect), bukan dari tebakan.
 
-**[0–5 dtk · HOOK]** *(dapur terang, karakter pegang botol 2 L, tanda tanya 3D, kalender "7 HARI")*
-Bayangkan kau minum dua liter air setiap hari. Tujuh hari. Apa yang terjadi?
+## Fakta (semua angka yang muncul di layar)
 
-**[5–11 dtk · HARI 1]**
-Hari pertama: satu botol besar, habis pagi. Tubuhmu ringan, kepalamu jarang pusing.
+- Manusia mengeluarkan gas 0,5–1,5 liter per hari; dipakai ±1 liter sebagai patokan. (Levitt & Bond, 1970)
+- 8 miliar × 1 liter = 8 miliar liter = **8 juta m³**.
+- 8 juta m³ = **±3.200 kolam renang olimpiade** (satu kolam 2.500 m³).
+- Isi kentut: ±59% nitrogen, 21% hidrogen, 9% CO₂, **7% metana**, 3% sisanya. (Levitt, 1971)
+- Hanya sekitar **sepertiga** orang punya archaea penghasil metana (*Methanobrevibacter smithii*) di usus.
+  (Christl dkk., *Gut*, 2011)
+- Suara kentut: getaran sfingter, nada rendah sekitar **30–130 Hz**.
+- Metana dunia ±100 juta ton per tahun dari peternakan (FAO, *Livestock's Long Shadow*); kentut manusia
+  hanya sepersekian kecil dari itu.
 
-**[11–18 dtk · HARI 3]**
-Hari ketiga, kulitmu lebih segar, dan pikiranmu tajam. Otakmu kan tujuh puluh tiga persen air.
+## Adegan
 
-**[18–26 dtk · HARI 7]**
-Hari ketujuh: kau makan lebih sedikit. Segelas air sebelum makan bikin kenyang lebih cepat, dan studi menunjukkan berat turun.
-
-**[26–31 dtk · TURN]**
-Ginjalmu menyaring seratus delapan puluh liter sehari. Dua liter air bikin kerjanya jauh lebih mudah.
-
-**[31–35 dtk · TWIST]** *(kamera balik ke penonton)*
-Ternyata tidak butuh keajaiban. Cuma air, dan satu botol. Mau mulai hari ini?
-
-## Scenes (storyboard)
-| # | Waktu | Label | Isi |
+| # | Detik | Gambar | Teks overlay |
 |---|---|---|---|
-| 1 | 0–5 | WHAT IF? | Dapur modern terang, karakter pria kartun 3D (kaos putih, celana biru) memegang botol transparan 2 L, tanda tanya 3D berputar, kalender 3D "7 HARI" |
-| 2 | 5–11 | DAY 1 | Close-up botol dituang, karakter minum, ekspresi segar; chip "1 BOTOL" |
-| 3 | 11–18 | DAY 3 | Kulit bersinar, ikon otak dengan diagram 73% air |
-| 4 | 18–26 | DAY 7 | Meja makan, gelas sebelum makan, diagram bar berat turun |
-| 5 | 26–31 | TURN | Ginjal dengan angka 180 L, cahaya keemasan redup |
-| 6 | 31–35 | TWIST | Karakter menatap kamera, menyodorkan botol; teks "MULAI HARI INI?" |
+| 1 | 0,00–4,15 | Miniatur Bumi 3D, kerumunan kecil di seluruh benua, semua tegang; karakter utama di kutub | "KALAU 8 MILIAR ORANG KENTUT BARENGAN?" |
+| 2 | 4,15–7,14 | Potongan dekat: satu orang menahan | "1 ORANG ≈ 1 LITER" |
+| 3 | 7,14–11,08 | Kamera mundur: kerumunan sampai horizon | "1 L × 8 MILIAR" → "= 8 MILIAR LITER" |
+| 4 | 11,08–13,65 | Bumi terlihat utuh dari luar angkasa | "8 MILIAR LITER" |
+| 5 | 13,65–16,39 | Orbit pelan, selubung gas mulai tumbuh | "= 8 JUTA m³" |
+| 6 | 16,39–19,58 | Bumi dengan selubung gas hijau | "3.200 KOLAM RENANG" + ikon kolam |
+| 7 | 19,58–21,70 | Kerumunan dari samping, gelembung naik | diagram batang "ISI KENTUT" |
+| 8 | 21,70–26,33 | Dekat karakter, gelembung | "CUMA SEPERTIGA ORANG" |
+| 9 | 26,33–32,22 | Golden hour, gelombang suara | "30–130 Hz" |
+| 10 | 32,22–36,04 | Dunia meredup: gas naik ke langit | "METANA DUNIA / TAHUN" (ternak vs kentut kita) |
+| 11 | 36,04–39,43 | Bumi baik-baik saja, karakter melambai ke kamera | "BUMI: BAIK-BAIK SAJA" |
 
-## Catatan
-- Voiceover "Pak Imam – Calm_pvc_s50_sim75_v4.mp3" belum ada di folder proyek; kirim file-nya agar saya bisa menyelaraskan timing.
-- Kredit AI Tayang kosong, jadi voice & gambar akan dibuat dengan tools gratis lokal.
+Tanpa subtitle di dalam gambar; overlay adalah satu-satunya teks, satu-dua kata per elemen.

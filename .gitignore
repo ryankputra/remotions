@@ -7,3 +7,7 @@ out/
 .tayang/thumbs/
 .venv/
 *.log
+audio/stem_*.wav
+audio/voice_48k.wav
+audio/__pycache__/
+attachments/

@@ -1,0 +1,55 @@
+# Frame check: one still per scene at half size, tiled into a contact sheet, published as a release asset
+# so the sheet can be pulled without a GitHub login. Runs on every push that touches src/.
+name: Stills
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'src/**'
+
+permissions:
+  contents: write
+
+jobs:
+  stills:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      - name: Render one still per scene
+        run: |
+          mkdir -p stills
+          i=1
+          for f in 60 165 280 370 450 540 620 720 880 1020 1130; do
+            printf -v P '%02d' $i
+            echo "scene $P <- frame $f"
+            npx remotion still src/index.ts InvisibleShort "stills/scene-$P.png" \
+              --frame=$f --scale=0.5 --gl=swangle --timeout=300000 || exit 1
+            i=$((i+1))
+          done
+
+      - name: Contact sheet
+        run: |
+          command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y ffmpeg; }
+          ffmpeg -y -i stills/scene-%02d.png -vf "scale=360:-2,tile=4x3" -frames:v 1 stills/sheet.jpg
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stills
+          path: stills/
+          retention-days: 7
+
+      - name: Publish the stills
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "stills-${{ github.run_number }}" stills/sheet.jpg stills/scene-*.png \
+            --title "Stills ${{ github.run_number }}" --notes "${{ github.sha }}" \
+          || gh release upload "stills-${{ github.run_number }}" stills/sheet.jpg stills/scene-*.png --clobber

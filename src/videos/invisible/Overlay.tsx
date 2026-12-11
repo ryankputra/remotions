@@ -1,120 +1,179 @@
-// Flat 2D overlays (data in 2D, never on 3D cards): day chips, the hook's "7 HARI" calendar, simple data cards,
-// plus the "world dims" darkening. Drawn in a 1080 x 1920 SVG space (scales with output).
+// Flat 2D overlays (data in 2D, never on 3D cards): the title, the beat chips and one simple chart per fact.
+// Drawn in a 1080 x 1920 SVG space, so it scales with the output.
 import React from "react";
 import { AbsoluteFill, useCurrentFrame } from "remotion";
 import { W, FPS, fadeAt, clamp01, smooth } from "./story";
-import { CAPS } from "./captions";
 
 const FONT = "SubFont, 'Arial Black', sans-serif";
 const INK = "#1d1622";
+const CREAM = "#fff6d8";
 const ease = (x: number) => smooth(x);
 /** 0 -> 1 pop with a small overshoot over ~9 frames */
 const popK = (f: number, f0: number) => { const u = (f - f0) / 9; return u <= 0 ? 0 : u >= 1 ? 1 : u < 0.6 ? 1.1 * ease(u / 0.6) : 1.1 - 0.1 * ease((u - 0.6) / 0.4); };
 const fadeOut = (f: number, f1: number, n = 8) => clamp01((f1 - f) / n);
 const F = (s: number) => Math.round(s * FPS);
 
-const Chip: React.FC<{ f: number; a: number; b: number; text: string; col?: string }> = ({ f, a, b, text, col = "#fff6d8" }) => {
+/** big cream word with a dark ink outline, the film's on-screen voice */
+const Word: React.FC<{ x: number; y: number; size: number; text: string; col?: string }> = ({ x, y, size, text, col = CREAM }) => (
+  <text x={x} y={y} textAnchor="middle" fontFamily={FONT} fontSize={size} fill={col} stroke={INK} strokeWidth={size * 0.17} paintOrder="stroke" strokeLinejoin="round">{text}</text>
+);
+
+const Chip: React.FC<{ f: number; a: number; b: number; text: string; col?: string; y?: number }> = ({ f, a, b, text, col = CREAM, y = 300 }) => {
   if (f < a || f >= b) return null;
   const k = popK(f, a) * fadeOut(f, b);
+  const w = Math.max(360, 60 + text.length * 40);
   return (
-    <g transform={`translate(540 300) scale(${k})`} opacity={Math.min(1, k * 1.5)}>
-      <rect x={-190} y={-62} width={380} height={124} rx={62} fill={col} stroke={INK} strokeWidth={10} />
-      <text x={0} y={26} textAnchor="middle" fontFamily={FONT} fontSize={74} fill={INK}>{text}</text>
+    <g transform={`translate(540 ${y}) scale(${k})`} opacity={Math.min(1, k * 1.5)}>
+      <rect x={-w / 2} y={-62} width={w} height={124} rx={62} fill={col} stroke={INK} strokeWidth={10} />
+      <text x={0} y={28} textAnchor="middle" fontFamily={FONT} fontSize={74} fill={INK}>{text}</text>
     </g>
   );
 };
 
-/** the hook's "WHAT IF?" label at the top of the frame */
-const WhatIf: React.FC<{ f: number }> = ({ f }) => {
-  const a = F(0.25), b = F(6.4);
-  if (f < a || f >= b) return null;
-  const k = popK(f, a);
+/** the hook's title: three lines, punched in one after the other */
+const Title: React.FC<{ f: number }> = ({ f }) => {
+  const lines: [string, number, number][] = [["KALAU", 0.0, 92], ["8 MILIAR ORANG", 0.18, 104], ["KENTUT BARENGAN?", 0.36, 96]];
+  if (f >= F(W.flash + 0.05)) return null;
   return (
-    <g transform={`translate(540 330) scale(${k})`} opacity={Math.min(1, k * 1.5)}>
-      <text x={0} y={0} textAnchor="middle" fontFamily={FONT} fontSize={118} fill="#fff6d8" stroke={INK} strokeWidth={22} paintOrder="stroke" strokeLinejoin="round">WHAT IF?</text>
-    </g>
-  );
-};
-
-/** the hook's giant "?" that pops after "disiplin minum 2 liter" */
-const BigQ: React.FC<{ f: number }> = ({ f }) => {
-  const a = F(W.disiplin), b = F(6.4);
-  if (f < a || f >= b) return null;
-  const k = popK(f, a);
-  const spin = 0.35 * Math.sin((f - a) / 10);
-  return (
-    <g transform={`translate(540 1250) rotate(${spin * 57}) scale(${k})`} opacity={Math.min(1, k * 1.5)}>
-      <text x={0} y={0} textAnchor="middle" fontFamily={FONT} fontSize={520} fill="#ffffff" stroke={INK} strokeWidth={26} paintOrder="stroke" strokeLinejoin="round">?</text>
-    </g>
-  );
-};
-
-/** the hook's "7 HARI" calendar that pops on "seminggu penuh" */
-const Calendar: React.FC<{ f: number }> = ({ f }) => {
-  const a = F(W.minggu), b = F(6.4);
-  if (f < a || f >= b) return null;
-  const k = popK(f, a);
-  return (
-    <g transform={`translate(540 650) scale(${k})`} opacity={Math.min(1, k * 1.5)}>
-      <rect x={-150} y={-110} width={300} height={230} rx={26} fill="#fbf7ee" stroke={INK} strokeWidth={12} />
-      <rect x={-150} y={-110} width={300} height={80} rx={26} fill="#e2453c" stroke={INK} strokeWidth={12} />
-      <rect x={-150} y={-60} width={300} height={30} fill="#e2453c" stroke="none" />
-      <text x={0} y={-22} textAnchor="middle" fontFamily={FONT} fontSize={58} fill="#ffffff" stroke={INK} strokeWidth={10} paintOrder="stroke" strokeLinejoin="round">7 HARI</text>
-      {[...Array(7)].map((_, i) => {
-        const on = f >= a + 6 + i * 4;
-        return <g key={i}><rect x={-122 + (i % 4) * 62} y={0 + Math.floor(i / 4) * 64} width={52} height={52} rx={10} fill={on ? "#7cc4e8" : "#efe8d8"} stroke={INK} strokeWidth={6} />
-          {on && <path d={`M ${-112 + (i % 4) * 62} ${26 + Math.floor(i / 4) * 64} l 11 12 l 20 -26`} fill="none" stroke={INK} strokeWidth={8} strokeLinecap="round" />}</g>;
+    <g>
+      {lines.map(([txt, at, size], i) => {
+        const k = popK(f, F(at)) * (1 - fadeOut(f, F(W.flash + 0.05), 5));
+        if (k <= 0) return null;
+        return <g key={i} transform={`translate(0 ${330 + i * 118}) scale(${k})`} opacity={Math.min(1, k * 1.4)}><Word x={540} y={0} size={size} text={txt} /></g>;
       })}
     </g>
   );
 };
 
-/** small flat data card: title + one number/line that lands on a word */
-const DataCard: React.FC<{ f: number; a: number; b: number; x: number; y: number; title: string; body: string; col: string }> = ({ f, a, b, x, y, title, body, col }) => {
+/** the multiplication: 1 L x 8 miliar -> 8 miliar L */
+const Multiply: React.FC<{ f: number }> = ({ f }) => {
+  const a = F(W.miliar), b = F(W.hitung);
   if (f < a || f >= b) return null;
-  const k = popK(f, a) * fadeOut(f, b, 10);
+  const k = popK(f, a) * fadeOut(f, b);
   return (
-    <g transform={`translate(${x} ${y}) scale(${0.92 + 0.08 * k})`} opacity={k}>
-      <rect x={-200} y={-88} width={400} height={176} rx={34} fill="#fbf7ee" stroke={INK} strokeWidth={10} />
-      <rect x={-200} y={-88} width={400} height={22} rx={11} fill={col} />
-      <text x={0} y={-14} textAnchor="middle" fontFamily={FONT} fontSize={38} fill={INK}>{title}</text>
-      <text x={0} y={52} textAnchor="middle" fontFamily={FONT} fontSize={44} fill={col} stroke={INK} strokeWidth={8} paintOrder="stroke" strokeLinejoin="round">{body}</text>
+    <g transform={`translate(540 380) scale(${k})`} opacity={k}>
+      <rect x={-400} y={-96} width={800} height={192} rx={48} fill={CREAM} stroke={INK} strokeWidth={10} />
+      <text x={0} y={34} textAnchor="middle" fontFamily={FONT} fontSize={86} fill={INK}>1 L × 8 MILIAR</text>
+      <text x={0} y={150} textAnchor="middle" fontFamily={FONT} fontSize={62} fill="#e2453c" stroke={INK} strokeWidth={10} paintOrder="stroke" strokeLinejoin="round">= 8 MILIAR LITER</text>
     </g>
   );
 };
 
-/** a water level gauge that climbs from Day 1 to Day 7 (right edge) */
-const Gauge: React.FC<{ f: number }> = ({ f }) => {
-  const a = F(W.day1) - 4, b = F(44.2);
+/** 3,200 pools: a row of little pool icons that fill up one after another */
+const Pools: React.FC<{ f: number }> = ({ f }) => {
+  const a = F(W.kolam), b = F(W.campur);
   if (f < a || f >= b) return null;
-  const k = ease((f - a) / 8) * clamp01((b - f) / 8);
-  const level = clamp01((f - a) / (b - a));
-  const x = 950, y0 = 1000, h = 640;
-  const ticks = [W.day1, W.day3, W.day5, W.day7].map((w) => (w - a / FPS) / ((b - a) / FPS));
+  const k = popK(f, a) * fadeOut(f, b);
+  const n = Math.min(12, 1 + Math.floor((f - a) / 5));
   return (
-    <g opacity={k}>
-      <rect x={x - 44} y={y0} width={88} height={h} rx={40} fill="#eaf4fa" stroke={INK} strokeWidth={9} />
-      <rect x={x - 34} y={y0 + h - 10 - (h - 20) * level} width={68} height={(h - 20) * level} rx={30} fill="#5ab4eb" />
-      {ticks.map((u, i) => u >= 0 && u <= 1 ? (
-        <g key={i}>
-          <line x1={x - 58} y1={y0 + h - 10 - (h - 20) * u} x2={x + 58} y2={y0 + h - 10 - (h - 20) * u} stroke={INK} strokeWidth={5} opacity={0.6} />
-          <text x={x + 74} y={y0 + h - 4 - (h - 20) * u} fontFamily={FONT} fontSize={30} fill={INK} opacity={0.85}>{["1", "3", "5", "7"][i]}</text>
+    <g transform={`translate(540 1620) scale(${k})`} opacity={k}>
+      {[...Array(12)].map((_, i) => (
+        <g key={i} transform={`translate(${(i % 6) * 118 - 295} ${Math.floor(i / 6) * 92})`}>
+          <rect x={-46} y={-34} width={92} height={68} rx={14} fill={i < n ? "#5ab4eb" : "#e8e2d2"} stroke={INK} strokeWidth={8} />
+          <path d={`M -46 -10 q 23 16 46 0 q 23 -16 46 0`} fill="none" stroke={i < n ? "#ffffff" : "none"} strokeWidth={6} opacity={0.8} />
         </g>
-      ) : null)}
-      <text x={x} y={y0 - 18} textAnchor="middle" fontFamily={FONT} fontSize={30} fill={INK}>HARI</text>
+      ))}
+      <text x={0} y={220} textAnchor="middle" fontFamily={FONT} fontSize={54} fill={CREAM} stroke={INK} strokeWidth={9} paintOrder="stroke" strokeLinejoin="round">3.200 KOLAM RENANG</text>
     </g>
   );
 };
 
-/** burned-in subtitles: the same chunks as .tayang/layers.json, in the chips' flat cream pill */
-const Captions: React.FC<{ f: number }> = ({ f }) => {
-  const c = CAPS.find((x) => f >= x.a && f < x.b);
-  if (!c) return null;
-  const k = ease((f - c.a) / 5) * fadeOut(f, c.b, 4);
+/** what the gas is made of: one stacked bar, five segments, only the four big ones labelled */
+const GAS: [string, number, string][] = [["N₂", 59, "#8fb6e0"], ["H₂", 21, "#f2c94c"], ["CO₂", 9, "#e07a3a"], ["CH₄", 7, "#7cc46a"], ["", 4, "#b8b0c0"]];
+const Composition: React.FC<{ f: number }> = ({ f }) => {
+  const a = F(W.campur), b = F(W.sepertiga);
+  if (f < a || f >= b) return null;
+  const k = popK(f, a) * fadeOut(f, b);
+  const grow = ease((f - a) / 14);
+  let x = -420;
   return (
-    <g transform={`translate(540 1440) scale(${0.9 + 0.1 * k})`} opacity={Math.min(1, k * 1.4)}>
-      <rect x={-360} y={-52} width={720} height={104} rx={52} fill="#fff6d8" stroke={INK} strokeWidth={9} />
-      <text x={0} y={22} textAnchor="middle" fontFamily={FONT} fontSize={62} fill={INK}>{c.text}</text>
+    <g transform={`translate(540 1500) scale(${k})`} opacity={k}>
+      <text x={0} y={-96} textAnchor="middle" fontFamily={FONT} fontSize={58} fill={CREAM} stroke={INK} strokeWidth={10} paintOrder="stroke" strokeLinejoin="round">ISI KENTUT</text>
+      {GAS.map(([name, pct, col], i) => {
+        const w = (840 * pct) / 100 * grow;
+        const x0 = x; x += w;
+        return (
+          <g key={i}>
+            <rect x={x0} y={-52} width={w} height={104} fill={col} stroke={INK} strokeWidth={7} />
+            {name && w > 46 && <text x={x0 + w / 2} y={16} textAnchor="middle" fontFamily={FONT} fontSize={38} fill={INK}>{name}</text>}
+            {name && w > 46 && <text x={x0 + w / 2} y={-64} textAnchor="middle" fontFamily={FONT} fontSize={34} fill={CREAM} stroke={INK} strokeWidth={7} paintOrder="stroke">{pct}%</text>}
+          </g>
+        );
+      })}
+    </g>
+  );
+};
+
+/** only a third of people carry the methane makers: three figures, one lit */
+const Third: React.FC<{ f: number }> = ({ f }) => {
+  const a = F(W.sepertiga), b = F(W.hz);
+  if (f < a || f >= b) return null;
+  const k = popK(f, a) * fadeOut(f, b);
+  return (
+    <g transform={`translate(540 1560) scale(${k})`} opacity={k}>
+      <text x={0} y={-190} textAnchor="middle" fontFamily={FONT} fontSize={60} fill={CREAM} stroke={INK} strokeWidth={10} paintOrder="stroke" strokeLinejoin="round">CUMA SEPERTIGA ORANG</text>
+      {[0, 1, 2].map((i) => (
+        <g key={i} transform={`translate(${(i - 1) * 240} 0)`}>
+          <circle cx={0} cy={-40} r={44} fill="#ffffff" stroke={INK} strokeWidth={9} />
+          <path d="M -60 80 q 60 -110 120 0" fill={i === 0 ? "#7cc46a" : "#e8e2d2"} stroke={INK} strokeWidth={9} />
+          {i === 0 && <text x={0} y={58} textAnchor="middle" fontFamily={FONT} fontSize={34} fill={INK}>CH₄</text>}
+        </g>
+      ))}
+    </g>
+  );
+};
+
+/** the sound: a low waveform and its band */
+const Wave: React.FC<{ f: number }> = ({ f }) => {
+  const a = F(W.hz), b = F(W.turn);
+  if (f < a || f >= b) return null;
+  const k = popK(f, a) * fadeOut(f, b);
+  const pts: string[] = [];
+  for (let i = 0; i <= 48; i++) {
+    const u = i / 48, x = -420 + u * 840;
+    const env = Math.sin(Math.PI * u) ** 0.7;
+    const y = env * 96 * Math.sin(u * Math.PI * 7 + f / 3) * (2.6 - 1.6 * u);
+    pts.push(`${i ? "L" : "M"} ${x.toFixed(1)} ${y.toFixed(1)}`);
+  }
+  return (
+    <g transform={`translate(540 1500) scale(${k})`} opacity={k}>
+      <text x={0} y={230} textAnchor="middle" fontFamily={FONT} fontSize={96} fill={CREAM} stroke={INK} strokeWidth={16} paintOrder="stroke" strokeLinejoin="round">30–130 Hz</text>
+      <path d={pts.join(" ")} fill="none" stroke={INK} strokeWidth={12} strokeLinecap="round" opacity={0.35} transform="translate(0 8)" />
+      <path d={pts.join(" ")} fill="none" stroke={CREAM} strokeWidth={8} strokeLinecap="round" />
+    </g>
+  );
+};
+
+/** the turn: methane per year, livestock against every human fart */
+const Methane: React.FC<{ f: number }> = ({ f }) => {
+  const a = F(W.turn), b = F(W.aman);
+  if (f < a || f >= b) return null;
+  const k = popK(f, a + 4) * fadeOut(f, b);
+  const g = ease((f - a - 4) / 16);
+  const bar = (x: number, h: number, col: string, label: string, num: string) => (
+    <g>
+      <rect x={x} y={-h} width={170} height={h * g} fill={col} stroke={INK} strokeWidth={8} />
+      <text x={x + 85} y={40} textAnchor="middle" fontFamily={FONT} fontSize={34} fill={INK}>{label}</text>
+      <text x={x + 85} y={-h - 26} textAnchor="middle" fontFamily={FONT} fontSize={40} fill={CREAM} stroke={INK} strokeWidth={8} paintOrder="stroke" strokeLinejoin="round">{num}</text>
+    </g>
+  );
+  return (
+    <g transform={`translate(540 1660) scale(${k})`} opacity={k}>
+      <text x={0} y={-380} textAnchor="middle" fontFamily={FONT} fontSize={52} fill={CREAM} stroke={INK} strokeWidth={9} paintOrder="stroke" strokeLinejoin="round">METANA DUNIA / TAHUN</text>
+      {bar(-230, 300, "#7cc46a", "TERNAK", "±100 jt ton")}
+      {bar(60, 6, "#e2453c", "KENTUT KITA", "kecil")}
+    </g>
+  );
+};
+
+const Ending: React.FC<{ f: number }> = ({ f }) => {
+  const a = F(W.aman);
+  if (f < a) return null;
+  const k = popK(f, a + 2);
+  return (
+    <g transform={`translate(540 1560) scale(${k})`} opacity={Math.min(1, k * 1.4)}>
+      <rect x={-390} y={-86} width={780} height={172} rx={86} fill={CREAM} stroke={INK} strokeWidth={11} />
+      <text x={0} y={40} textAnchor="middle" fontFamily={FONT} fontSize={82} fill={INK}>BUMI: BAIK-BAIK SAJA</text>
     </g>
   );
 };
@@ -124,28 +183,25 @@ export const Overlay: React.FC = () => {
   const dark = fadeAt(f);
   return (
     <AbsoluteFill>
-      {dark > 0 && <AbsoluteFill style={{ background: `radial-gradient(ellipse at 50% 45%, rgba(10,8,16,${0.35 * dark}) 20%, rgba(10,8,16,${0.92 * dark}) 75%)` }} />}
+      {dark > 0 && <AbsoluteFill style={{ background: `radial-gradient(ellipse at 50% 40%, rgba(10,8,16,${0.3 * dark}) 20%, rgba(10,8,16,${0.9 * dark}) 78%)` }} />}
       <svg viewBox="0 0 1080 1920" style={{ position: "absolute", width: "100%", height: "100%" }}>
-        <WhatIf f={f} />
-        <BigQ f={f} />
-        <Calendar f={f} />
-        <Chip f={f} a={F(W.day1) - 3} b={F(W.kulit) - 6} text="HARI 1" />
-        <Chip f={f} a={F(W.day3) - 3} b={F(W.racun) + 40} text="HARI 3" />
-        <Chip f={f} a={F(W.day5) - 3} b={F(W.kapasitas) + 40} text="HARI 5" />
-        <Chip f={f} a={F(W.day7) - 3} b={F(W.dewa) + 40} text="HARI 7" col="#ffe9c4" />
-        <Gauge f={f} />
-        <Captions f={f} />
-        <DataCard f={f} a={F(W.fokus)} b={F(W.day3) - 6} x={290} y={1600} title="fokus" body="↑" col="#7cc4e8" />
-        <DataCard f={f} a={F(W.mandi)} b={F(W.bertenaga) + 30} x={790} y={1600} title="ke kamar mandi" body="× sering" col="#e07a3a" />
-        <DataCard f={f} a={F(W.kocok)} b={F(W.day7) - 6} x={330} y={1600} title="suara di badan" body="kocok-kocok" col="#2f8a8a" />
-        <DataCard f={f} a={F(W.dewa)} b={F(W.bersin) - 4} x={540} y={1640} title="cairan" body="tingkat dewa" col="#f2b632" />
-        <DataCard f={f} a={F(W.fire)} b={F(W.bobol) + 20} x={540} y={1640} title="tekanan" body="selang pemadam!" col="#e2453c" />
+        <Title f={f} />
+        <Chip f={f} a={F(W.satu)} b={F(W.flash) - 4} text="1 ORANG ≈ 1 LITER" />
+        <Multiply f={f} />
+        <Chip f={f} a={F(W.hitung)} b={F(W.juta) - 3} text="8 MILIAR LITER" />
+        <Chip f={f} a={F(W.juta)} b={F(W.kolam) - 3} text="= 8 JUTA m³" />
+        <Pools f={f} />
+        <Composition f={f} />
+        <Third f={f} />
+        <Wave f={f} />
+        <Methane f={f} />
+        <Ending f={f} />
       </svg>
     </AbsoluteFill>
   );
 };
-/** CSS filter for the 3D layer while the world fades */
+/** CSS filter for the 3D layer while the world dims (the turn) */
 export const sceneFilter = (f: number) => {
   const d = fadeAt(f);
-  return d > 0 ? `brightness(${1 - 0.55 * d}) saturate(${1 - 0.7 * d}) blur(${(d * 7).toFixed(2)}px)` : undefined;
+  return d > 0 ? `brightness(${1 - 0.4 * d}) saturate(${1 - 0.45 * d})` : undefined;
 };

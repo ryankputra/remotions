@@ -1,5 +1,5 @@
 # Renders InvisibleShort as small parallel blocks on GitHub runners, then concatenates and muxes the mix.
-# Runs from the Actions tab ("Render video" -> Run workflow) or on its own when src/ changes.
+# Runs from the Actions tab ("Render video" -> Run workflow), or on a push whose message contains [render].
 name: Render video
 
 on:
@@ -12,12 +12,13 @@ permissions:
   contents: write   # the assemble job publishes the video as a release asset
 
 env:
-  TOTAL: 1338   # frames
-  BLOCK: 67     # frames per job (~1 h on a software-GL runner, small enough to retry cheaply)
+  TOTAL: 1183   # frames (39.43 s at 30 fps, voice + 0.5 s tail)
+  BLOCK: 60     # frames per job (~1 h on a software-GL runner, small enough to retry cheaply)
   BLOCKS: 20
 
 jobs:
   render:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[render]')
     runs-on: ubuntu-latest
     timeout-minutes: 170
     strategy:

@@ -1,41 +1,18 @@
-// The world: the sets from props6.ts, posed per frame from story.ts, with the sky/sun/fog/light rig and the cast.
+// The world: a mini planet (r = 60 m) under a painted sky, its whole surface covered with a crowd, and the gas
+// cloud that grows around it. No GLB kits: everything here is painted in code, so a cold runner starts fast.
 import * as THREE from "three";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { staticFile } from "remotion";
-import { Batch, V, Kit, Ray, kitClone, setSight } from "./build";
-import { ctex, cloudHD, rng } from "./paint";
-import { LIGHTS, LOOK, LightPreset } from "./lights";
-import { TONE, CHAR, untone } from "./shade";
-import { NOINK } from "./ink";
-import { Pool, Actor, Fx, stage } from "./cast";
-import { buildStreet, buildHall, buildKitchen, buildStage } from "./props6";
-import { FPS, SHOTS, ShotDef, camAt, FOREGROUND } from "./story";
 
-// ---------------- assets ----------------
-const KIT: Record<string, string> = {
-  sedan: "car-kit", suv: "car-kit", "hatchback-sports": "car-kit", van: "car-kit",
-  "building-skyscraper-a": "city-kit-commercial", "building-skyscraper-b": "city-kit-commercial", "building-skyscraper-c": "city-kit-commercial",
-  "building-skyscraper-d": "city-kit-commercial", "building-skyscraper-e": "city-kit-commercial",
-  "kitchenFridge": "furniture-kit", "toilet": "furniture-kit", "bathroomSink": "furniture-kit", "shower": "furniture-kit",
-  "light-square": "city-kit-roads",
-};
+import { Kit, V } from "./build";
+import { ctex, cloudHD } from "./paint";
+import { LIGHTS, LOOK } from "./lights";
+import { TONE, CHAR, untone, twoTone } from "./shade";
+import { NOINK } from "./ink";
+import { Pool, Actor, Fx, stage, crowdTex, onGlobe } from "./cast";
+import { FPS, SHOTS, R, camAt } from "./story";
+
+/** no Kenney assets in this film; the kit is empty so the bundle has nothing to fetch */
 let kitP: Promise<Kit> | null = null;
-/** each tab loads the ~17 MB of Kenney GLBs on its own; a cold runner can take minutes, so wait long
- *  (ponytail: raise TIMEOUT when the runners get slower, e.g. more blocks in parallel) */
-const KIT_TIMEOUT = 420_000;
-export const loadKit = () => {
-  if (!kitP) {
-    const loader = new GLTFLoader();
-    const one = ([n, k]: [string, string]) =>
-      Promise.race([
-        loader.loadAsync(staticFile(`kenney/${k}/${n}.glb`)).then((g) => [n, g.scene] as const),
-        new Promise<never>((_, rej) => setTimeout(() => rej(new Error(`kenney ${n} load timeout`)), KIT_TIMEOUT)),
-      ]).catch((e) => { console.warn("kit load failed", n, e); return [n, null] as const; });
-    kitP = Promise.all(Object.entries(KIT).map(one))
-      .then((list) => Object.fromEntries(list.filter((e) => e[1]).map(([n, s]) => [n, s!])) as Kit);
-  }
-  return kitP;
-};
+export const loadKit = () => (kitP ??= Promise.resolve({} as Kit));
 
 const discTex = () => ctex("sunDisc", 128, 128, (g) => {
   const gr = g.createRadialGradient(64, 64, 58, 64, 64, 64); gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(1, "rgba(255,255,255,0)");
@@ -51,35 +28,56 @@ const haloTex = () => ctex("sunHalo", 256, 256, (g) => {
   g.putImageData(im, 0, 0);
 });
 
-/** every lens position of the film looking at its subject (houses on these lines are left out) */
-const sightLines = (): Ray[] => {
-  const out: Ray[] = [];
-  for (const s of SHOTS) for (let f = s.a - 8; f < s.b + 8; f += 2) {
-    const c = camAt(s.id, Math.max(0, Math.min(f, SHOTS[SHOTS.length - 1].b - 1))), o = V(...c.pos), look = V(...c.look);
-    const fw = look.clone().sub(o), len = Math.min(fw.length(), 60);
-    fw.normalize();
-    const rt = fw.clone().cross(V(0, 1, 0)).normalize(), up = rt.clone().cross(fw);
-    const ty = Math.tan((c.fov * Math.PI) / 360), tx = ty * (9 / 16);
-    for (const [sx, sy] of [[0, 0], [-0.6, 0], [0.6, 0], [0, 0.6], [0, -0.4]])
-      out.push({ o, d: fw.clone().addScaledVector(rt, sx * tx).addScaledVector(up, sy * ty), len, core: sx === 0 && sy === 0 });
+// ---------------- the planet's paint: coarse continents, ink coastlines, beaches and ice ----------------
+const LAND = "#7cc46a", LAND2 = "#6ab45e", SAND = "#efe2b0", DESERT = "#e8c98a", ICE = "#f4f6f8";
+const CONT: [number, number][][] = [
+  [[-17, 15], [10, 37], [32, 31], [43, 12], [51, 12], [40, -1], [35, -20], [25, -34], [18, -34], [12, -18], [9, 4], [-8, 5]],                       // Africa
+  [[-10, 36], [0, 44], [10, 44], [20, 40], [30, 45], [40, 48], [30, 60], [15, 68], [5, 60], [-5, 50], [-10, 43]],                                       // Europe
+  [[30, 45], [60, 45], [100, 50], [140, 45], [160, 60], [140, 72], [100, 78], [60, 72], [35, 66], [28, 50]],                                            // Asia
+  [[-168, 65], [-140, 70], [-110, 72], [-80, 72], [-60, 52], [-70, 42], [-80, 25], [-100, 18], [-118, 32], [-130, 50], [-150, 60]],                      // N America
+  [[-80, 10], [-60, 10], [-40, -5], [-35, -25], [-55, -40], [-70, -45], [-72, -20], [-80, -5]],                                                          // S America
+  [[114, -22], [130, -12], [145, -18], [153, -28], [145, -38], [128, -34], [115, -30]],                                                                   // Australia
+  [[-45, 60], [-20, 70], [-20, 82], [-60, 80], [-58, 68]],                                                                                                // Greenland
+];
+const planetTex = () => ctex("planet", 2048, 1024, (g, rnd) => {
+  const X = (lon: number) => ((lon + 180) / 360) * 2048, Y = (lat: number) => ((90 - lat) / 180) * 1024;
+  // ocean: cool, banded, saturated
+  const og = g.createLinearGradient(0, 0, 0, 1024);
+  og.addColorStop(0, "#2f7fc4"); og.addColorStop(0.35, "#2f8ed0"); og.addColorStop(0.5, "#3aa0d6"); og.addColorStop(0.65, "#2f8ed0"); og.addColorStop(1, "#2f7fc4");
+  g.fillStyle = og; g.fillRect(0, 0, 2048, 1024);
+  for (let i = 0; i < 90; i++) { // soft current streaks
+    g.fillStyle = `rgba(255,255,255,${0.03 + 0.03 * rnd()})`;
+    const y = rnd() * 1024, w = 120 + rnd() * 420, h = 6 + rnd() * 16;
+    g.beginPath(); g.ellipse(rnd() * 2048, y, w, h, 0, 0, Math.PI * 2); g.fill();
   }
-  return out;
-};
+  // ice caps
+  g.fillStyle = ICE; g.fillRect(0, 0, 2048, Y(78)); g.fillRect(0, Y(-72), 2048, 1024 - Y(-72));
+  const land = (pts: [number, number][], fill: string) => {
+    g.beginPath();
+    pts.forEach(([lo, la], i) => (i ? g.lineTo(X(lo), Y(la)) : g.moveTo(X(lo), Y(la))));
+    g.closePath();
+    g.fillStyle = fill; g.fill();
+    g.lineJoin = "round"; g.lineWidth = 7; g.strokeStyle = "#1b5a3c"; g.stroke();  // ink coastline
+  };
+  for (const c of CONT) {
+    land(c, LAND);
+    // a beach rim, then a darker inner mass: one pass each, so the continent reads as a painted blob
+    g.save(); g.globalAlpha = 0.45;
+    g.beginPath(); c.forEach(([lo, la], i) => (i ? g.lineTo(X(lo), Y(la)) : g.moveTo(X(lo), Y(la)))); g.closePath();
+    g.lineWidth = 22; g.strokeStyle = SAND; g.stroke(); g.restore();
+  }
+  for (let i = 0; i < 26; i++) { // deserts and forests: soft patches inside the landmasses
+    const c = CONT[Math.floor(rnd() * CONT.length)];
+    const p = c[Math.floor(rnd() * c.length)];
+    g.fillStyle = rnd() > 0.5 ? DESERT : LAND2;
+    g.globalAlpha = 0.35;
+    g.beginPath(); g.ellipse(X(p[0]), Y(p[1]), 40 + rnd() * 90, 26 + rnd() * 56, rnd() * 3, 0, Math.PI * 2); g.fill();
+    g.globalAlpha = 1;
+  }
+  // Antarctica as a proper cap
+  land([[-180, -70], [-120, -66], [-60, -68], [0, -70], [60, -66], [120, -68], [180, -70], [180, -90], [-180, -90]], "#eef4f8");
+});
 
-/** horizontal quad facing up at y covering x0..x1, z0..z1, uv tiles of (tu, tv) metres */
-const ground = (x0: number, x1: number, z0: number, z1: number, y: number, tu: number, tv = tu) => {
-  const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0); g.rotateX(-Math.PI / 2); g.translate((x0 + x1) / 2, y, (z0 + z1) / 2);
-  const uv = g.attributes.uv as THREE.BufferAttribute;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * ((x1 - x0) / tu), uv.getY(i) * ((z1 - z0) / tv));
-  return g;
-};
-/** vertical quad facing +z (front) from (x0, y0) to (x1, y1) at z, uv tiles */
-const wallZ = (x0: number, x1: number, y0: number, y1: number, z: number, tu: number, tv: number, face = 1) => {
-  const g = new THREE.PlaneGeometry(x1 - x0, y1 - y0); if (face < 0) g.rotateY(Math.PI); g.translate((x0 + x1) / 2, (y0 + y1) / 2, z);
-  const uv = g.attributes.uv as THREE.BufferAttribute;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * ((x1 - x0) / tu), uv.getY(i) * ((y1 - y0) / tv));
-  return g;
-};
 
 export class World {
   root = new THREE.Group();
@@ -88,76 +86,99 @@ export class World {
   private fxs: Fx[] = [];
   private hemi: THREE.HemisphereLight; private sun: THREE.DirectionalLight;
   private sky: THREE.Mesh; private skyMat: THREE.ShaderMaterial;
-  private fog = new THREE.Fog("#bccbec", 25, 420);
+  private fog = new THREE.Fog("#bccbec", 25, 900);
   private sunDisc: THREE.Sprite; private sunHalo: THREE.Sprite;
   private sunCache = new Map<number, THREE.Vector3>();
-  private cloudMaps: Record<"day" | "golden" | "grey", THREE.Texture[]>;
+  private cloudMaps = { day: [0, 1, 2, 3].map((k) => cloudHD(k, LOOK.day.cloud)), grey: [0, 1, 2, 3].map((k) => cloudHD(k + 10, LOOK.grey.cloud)), golden: [0, 1, 2, 3].map((k) => cloudHD(k, LOOK.golden.cloud)) };
   private clouds: THREE.Mesh[] = [];
-  private fgs: { o: THREE.Object3D; a: number; b: number }[] = [];
-  private frustum = new THREE.Frustum();
+  private gasIn: THREE.Mesh; private gasOut: THREE.Mesh;
+  private bub: THREE.InstancedMesh;
   private m4 = new THREE.Matrix4(); private v = new THREE.Vector3(); private sph = new THREE.Sphere();
+  private sphere = new THREE.SphereGeometry(1, 48, 32);
 
-  constructor(kit: Kit) {
-    const R = this.root;
+  constructor(_kit: Kit) {
+    const R3 = this.root;
     this.skyMat = new THREE.ShaderMaterial({
-      uniforms: { c0: { value: new THREE.Color() }, c1: { value: new THREE.Color() }, c2: { value: new THREE.Color() },
-        c3: { value: new THREE.Color() }, c4: { value: new THREE.Color() }, e: { value: new THREE.Vector4() } },
+      uniforms: { c0: { value: new THREE.Color() }, c1: { value: new THREE.Color() }, c2: { value: new THREE.Color() }, c3: { value: new THREE.Color() }, c4: { value: new THREE.Color() }, e: { value: new THREE.Vector4() } },
       vertexShader: "varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
       fragmentShader: `uniform vec3 c0, c1, c2, c3, c4; uniform vec4 e; varying vec3 vP;
         void main(){ float el = asin(clamp(normalize(vP).y, -1.0, 1.0));
-          vec3 c = mix(c0, c1, smoothstep(0.0, e.x, el));
-          c = mix(c, c2, smoothstep(e.x, e.y, el));
-          c = mix(c, c3, smoothstep(e.y, e.z, el));
-          c = mix(c, c4, smoothstep(e.z, e.w, el));
+          vec3 c = mix(c0, c1, smoothstep(0.0, e.x, el)); c = mix(c, c2, smoothstep(e.x, e.y, el));
+          c = mix(c, c3, smoothstep(e.y, e.z, el)); c = mix(c, c4, smoothstep(e.z, e.w, el));
           gl_FragColor = vec4(c, 1.0); }`,
       side: THREE.BackSide, depthWrite: false, fog: false,
     });
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(1100, 48, 24), this.skyMat);
     this.sky.renderOrder = -1; this.sky.frustumCulled = false; this.sky.layers.set(NOINK);
-    R.add(this.sky);
+    R3.add(this.sky);
     this.sunDisc = new THREE.Sprite(new THREE.SpriteMaterial({ map: discTex(), color: new THREE.Color(6.0, 4.4, 2.4), fog: false, depthWrite: false }));
-    this.sunHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex(), color: new THREE.Color(1, 1, 1), fog: false, depthWrite: false, depthTest: true,
-      transparent: true, blending: THREE.AdditiveBlending }));
+    this.sunHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex(), color: new THREE.Color(1, 1, 1), fog: false, depthWrite: false, transparent: true, blending: THREE.AdditiveBlending }));
     this.sunDisc.renderOrder = -0.5; this.sunHalo.renderOrder = 5;
-    for (const m of [this.sunDisc, this.sunHalo]) { m.frustumCulled = false; m.layers.set(NOINK); R.add(m); }
+    for (const m of [this.sunDisc, this.sunHalo]) { m.frustumCulled = false; m.layers.set(NOINK); R3.add(m); }
     this.hemi = new THREE.HemisphereLight("#cfe6ff", "#6c5c8c", 1.1);
     this.sun = new THREE.DirectionalLight("#fff0d6", 2.6);
-    this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(4096, 4096);
-    R.add(this.hemi, this.sun, this.sun.target);
-    this.cloudMaps = { day: [0, 1, 2, 3].map((k) => cloudHD(k, LOOK.day.cloud)), golden: [0, 1, 2, 3].map((k) => cloudHD(k, LOOK.golden.cloud)), grey: [0, 1, 2, 3].map((k) => cloudHD(k + 10, LOOK.grey.cloud)) };
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * Math.PI * 2 + 0.3, d = 560 + (i % 3) * 70;
+    this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048);
+    R3.add(this.hemi, this.sun, this.sun.target);
+
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2 + 0.4, d = 520 + (i % 3) * 60;
       const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: this.cloudMaps.day[i % 4], color: new THREE.Color(1.1, 1.1, 1.1), transparent: true, depthWrite: false, fog: false }));
-      const w = 150 + (i % 4) * 40;
-      m.position.set(Math.cos(a) * d, 140 + (i % 4) * 45, Math.sin(a) * d); m.scale.set(w, w / 2, 1);
-      m.layers.set(NOINK);
-      this.clouds.push(m); R.add(m);
+      m.position.set(Math.cos(a) * d, 120 + (i % 4) * 40, Math.sin(a) * d); m.layers.set(NOINK); m.scale.set(170, 85, 1);
+      this.clouds.push(m); R3.add(m);
     }
-    // ---- static scenery (room walls in their own batch: no shadow casting, so the roofless room reads sunlit) ----
-    setSight(sightLines());
-    const b = new Batch(), walls = new Batch(), rnd = rng(4);
-    buildStreet(b, kit, rnd); buildHall(b, walls, kit); buildKitchen(b, walls, kit); buildStage(b, kit, rnd);
-    b.build(R); walls.build(R, false);
-    setSight([]);
-    for (const fg of FOREGROUND) {
-      const o = kitClone(kit, fg.kit, fg.s ?? 1);
-      if (!o) continue;
-      o.position.set(...fg.pos); o.rotation.y = fg.yaw ?? 0; o.visible = false;
-      this.fgs.push({ o, a: fg.a, b: fg.b }); R.add(o);
+
+    // ---- the planet ----
+    const planet = new THREE.Mesh(new THREE.SphereGeometry(R, 192, 96), twoTone(new THREE.MeshLambertMaterial({ map: planetTex() })));
+    planet.position.set(0, -R, 0); planet.receiveShadow = true;
+    R3.add(planet);
+    // a dark backing sphere: nothing behind the horizon shows through
+
+
+    // ---- the crowd: five instanced sheets of tiny people standing on the surface ----
+    const geo = new THREE.PlaneGeometry(0.6, 1);
+    const up = V(0, 1, 0), nrm = V(0, 0, 0), rt = V(0, 0, 0), up2 = V(0, 0, 0), m = new THREE.Matrix4();
+    const per = 900;
+    for (let ti = 0; ti < 5; ti++) {
+      const mat = new THREE.MeshBasicMaterial({ map: crowdTex(ti), alphaTest: 0.5, side: THREE.DoubleSide });
+      const im = new THREE.InstancedMesh(geo, mat, per);
+      for (let i = 0; i < per; i++) {
+        const n = i + ti * per;
+        const z = 0.05 + 0.95 * ((n * 0.6180339887) % 1);          // even band of latitude, no clumps
+        const a = n * 2.399963 * 3;                                  // golden-angle spread around the axis
+        const el = Math.asin(Math.min(1, z));
+        nrm.set(Math.cos(el) * Math.cos(a), Math.sin(el), Math.cos(el) * Math.sin(a)).normalize();
+        rt.crossVectors(up, nrm); if (rt.lengthSq() < 1e-4) rt.set(1, 0, 0); rt.normalize();
+        up2.crossVectors(nrm, rt).normalize();
+        const h = 1.9 + 0.5 * ((n * 0.7548776662) % 1);
+        m.makeBasis(rt.clone().multiplyScalar(0.62 * h), up2.clone().multiplyScalar(h), nrm);
+        m.setPosition(nrm.x * R, nrm.y * R - R, nrm.z * R);
+        im.setMatrixAt(i, m);
+      }
+      im.instanceMatrix.needsUpdate = true;
+      im.layers.set(NOINK); im.frustumCulled = false;
+      R3.add(im);
     }
+
+    // ---- the gas: a shell that grows around the planet, plus bubbles off the crowd ----
+    this.gasIn = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color("#9fd98a"), transparent: true, opacity: 0.16, depthWrite: false, side: THREE.BackSide }));
+    this.gasOut = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color("#c8f0a8"), transparent: true, opacity: 0.1, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.FrontSide }));
+    for (const g of [this.gasIn, this.gasOut]) { g.position.set(0, -R, 0); g.layers.set(NOINK); g.frustumCulled = false; R3.add(g); }
+    const bmat = new THREE.MeshBasicMaterial({ color: new THREE.Color("#bdeea0"), transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+    this.bub = new THREE.InstancedMesh(this.sphere, bmat, 90);
+    this.bub.layers.set(NOINK); this.bub.frustumCulled = false; R3.add(this.bub);
   }
 
-  private shotSun(id: number, s: ShotDef, L: LightPreset) {
+  private shotSun(id: number, sunAz: number, sunEl: number) {
     let v = this.sunCache.get(id);
     if (v) return v;
+    const c = camAt(id, SHOTS[id - 1].a + 10);
     let fx = 0, fz = 0;
-    for (let f = s.a; f < s.b; f += 3) {
-      const c = camAt(id, f), x = c.look[0] - c.pos[0], z = c.look[2] - c.pos[2], n = Math.hypot(x, z) || 1;
+    for (let f = SHOTS[id - 1].a; f < SHOTS[id - 1].b; f += 4) {
+      const cc = camAt(id, f), x = cc.look[0] - cc.pos[0], z = cc.look[2] - cc.pos[2], n = Math.hypot(x, z) || 1;
       fx += x / n; fz += z / n;
     }
     const n = Math.hypot(fx, fz) || 1; fx /= n; fz /= n;
-    const az = THREE.MathUtils.degToRad(s.sunAz ?? L.az), el = THREE.MathUtils.degToRad(s.sunEl ?? L.el);
+    const az = THREE.MathUtils.degToRad(sunAz), el = THREE.MathUtils.degToRad(sunEl);
     const hx = fx * Math.cos(az) - fz * Math.sin(az), hz = fz * Math.cos(az) + fx * Math.sin(az);
     v = new THREE.Vector3(hx * Math.cos(el), Math.sin(el), hz * Math.cos(el)).normalize();
     this.sunCache.set(id, v);
@@ -167,85 +188,101 @@ export class World {
   private fx(i: number) { while (this.fxs.length <= i) this.fxs.push(new Fx(this.root)); return this.fxs[i]; }
 
   update(id: number, f: number, cam: THREE.PerspectiveCamera, scene: THREE.Scene) {
-    const t = f / FPS, s = SHOTS[id - 1], L = LIGHTS[s.light];
+    const s = SHOTS[id - 1], L = LIGHTS[s.light], K = LOOK[s.light];
     const c = camAt(id, f);
     cam.position.set(...c.pos); cam.up.set(0, 1, 0); cam.lookAt(...c.look); cam.rotateZ(c.roll);
-    cam.fov = c.fov; cam.near = 0.1; cam.far = 1500; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
-    const focus = V(...c.look), dist = cam.position.distanceTo(focus);
+    cam.fov = c.fov; cam.near = 0.1; cam.far = 1600; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     cam.layers.enable(NOINK);
-    // ---- light rig ----
-    const K = LOOK[s.light], sunDir = this.shotSun(id, s, L);
+    const sunDir = this.shotSun(id, s.sunAz ?? L.az, s.sunEl ?? L.el);
+    const focus = V(...c.look), dist = cam.position.distanceTo(focus);
+    // light rig
     this.hemi.color.set(L.sky); this.hemi.groundColor.set(L.ground); this.hemi.intensity = L.hemiI;
     this.sun.color.set(L.sunCol); this.sun.intensity = L.sunI;
-    let Rr = THREE.MathUtils.clamp(dist * 1.15 + 7, 12, 95);
-    if (s.light === "golden") Rr = Math.max(Rr, 30);
-    this.sun.position.copy(focus).addScaledVector(sunDir, 220); this.sun.target.position.copy(focus);
+    const Rr = THREE.MathUtils.clamp(dist * 1.2 + 12, 14, 150);
+    this.sun.position.copy(focus).addScaledVector(sunDir, 300); this.sun.target.position.copy(focus);
     const sc = this.sun.shadow.camera;
-    sc.left = -Rr; sc.right = Rr; sc.top = Rr; sc.bottom = -Rr; sc.near = 20; sc.far = 480; sc.updateProjectionMatrix();
+    sc.left = -Rr; sc.right = Rr; sc.top = Rr; sc.bottom = -Rr; sc.near = 20; sc.far = 600; sc.updateProjectionMatrix();
     this.sun.shadow.bias = L.bias; this.sun.shadow.normalBias = L.normalBias * (Rr / 12);
     TONE.uLitCol.value.set(...L.lit); TONE.uShadeCol.value.set(...L.shade); TONE.uShadeLift.value.set(...L.lift);
     TONE.uLambert.value = L.lambert; TONE.uSideK.value = L.sideK; TONE.uTerm.value = L.term; TONE.uBounce.value.set(...K.bounce); TONE.uSat.value = K.sat;
     CHAR.uCharTint.value.set(...L.charTint); CHAR.uCharShade.value = L.charShade; CHAR.uGrad.value = L.charGrad;
     CHAR.uBodyGrad.value = L.bodyGrad; CHAR.uSideTint.value.set(...L.sideTint);
-    // ---- sky, fog, sun disc, clouds ----
+    // sky, fog, sun disc, clouds
     const su = this.skyMat.uniforms;
     K.sky.c.forEach((h, i) => untone(h, su["c" + i].value));
     const e = K.sky.e.map((deg) => THREE.MathUtils.degToRad(deg));
     su.e.value.set(e[1], e[2], e[3], e[4]);
     this.sky.position.copy(cam.position);
-    untone(L.fog, this.fog.color); this.fog.near = L.fogNear; this.fog.far = L.fogFar;
+    untone(L.fog, this.fog.color); this.fog.near = s.fogNear ?? L.fogNear; this.fog.far = s.fogFar ?? L.fogFar;
     scene.fog = this.fog; scene.background = null;
     const showSun = s.light === "golden" || !!s.showSun;
     this.sunDisc.visible = this.sunHalo.visible = showSun;
     if (showSun) {
-      this.sunDisc.position.copy(cam.position).addScaledVector(sunDir, 900);
-      const pop = s.showSun ? 1 + 0.6 * Math.max(0, 1 - Math.abs(t - 0) / 0.25) : 1;
-      this.sunDisc.scale.setScalar(2 * 900 * Math.tan(THREE.MathUtils.degToRad(s.showSun ? 2.6 * pop : 1.7)));
-      this.sunHalo.position.copy(this.sunDisc.position); this.sunHalo.scale.setScalar(2 * 900 * Math.tan(THREE.MathUtils.degToRad(24)));
-      (this.sunHalo.material as THREE.SpriteMaterial).color.set(s.light === "golden" ? L.sunDisc : "#fff1cf").multiplyScalar(1.3);
+      this.sunDisc.position.copy(cam.position).addScaledVector(sunDir, 950);
+      this.sunDisc.scale.setScalar(2 * 950 * Math.tan(THREE.MathUtils.degToRad(2.2)));
+      this.sunHalo.position.copy(this.sunDisc.position); this.sunHalo.scale.setScalar(2 * 950 * Math.tan(THREE.MathUtils.degToRad(22)));
+      (this.sunHalo.material as THREE.SpriteMaterial).color.set(L.sunDisc).multiplyScalar(1.3);
     }
     for (let i = 0; i < this.clouds.length; i++) {
-      const m = this.clouds[i], mat = m.material as THREE.MeshBasicMaterial;
+      const m = this.clouds[i];
       m.lookAt(cam.position.x, m.position.y, cam.position.z);
-      mat.map = this.cloudMaps[s.light][i % 4];
-      // grey London: many big low clouds; the sun shot parts them
-      const big = s.light === "grey" ? 1.7 : 1;
-      m.scale.set((150 + (i % 4) * 40) * big, ((150 + (i % 4) * 40) / 2) * big, 1);
+      (m.material as THREE.MeshBasicMaterial).map = this.cloudMaps[s.light][i % 4];
     }
-    for (const g of this.fgs) g.o.visible = f >= g.a && f < g.b && g.a < s.b && g.b > s.a;
-    // ---- cast + effects ----
+    // gas: grows across the film (shot values, blended between shots)
+    let g0 = s.gas, g1 = s.gas;
+    if (id > 1) g0 = SHOTS[id - 2].gas;
+    if (id < SHOTS.length) g1 = SHOTS[id].gas;
+    const u = (f - s.a) / Math.max(1, s.b - s.a);
+    const grow = g0 + (g1 - g0) * Math.min(1, Math.max(0, u));
+    const gs = R * (1.0 + 0.5 * grow);
+    this.gasIn.scale.setScalar(gs * 0.92); this.gasOut.scale.setScalar(gs);
+    (this.gasIn.material as THREE.MeshBasicMaterial).opacity = 0.05 + 0.13 * grow;
+    (this.gasOut.material as THREE.MeshBasicMaterial).opacity = 0.03 + 0.12 * grow;
+    // bubbles rising off the crowd, looping
+    const t = f / FPS;
+    for (let i = 0; i < 90; i++) {
+      const per = 3.2 + 1.6 * ((i * 0.618) % 1);
+      const ph = ((t / per) + (i * 0.37) % 1) % 1;
+      const [bx, by, bz] = onGlobe(3 + 26 * ((i * 0.7548776662) % 1), i * 2.399963);
+      const rise = ph * 7;
+      const rad = 0.16 + 0.5 * ((i * 0.31) % 1) * (0.35 + 0.65 * grow);
+      const fade = Math.sin(ph * Math.PI) * (0.35 + 0.65 * grow);
+      this.m4.makeScale(rad * fade + 1e-4, rad * fade + 1e-4, rad * fade + 1e-4);
+      this.m4.setPosition(bx + 1.4 * Math.sin(t * 0.9 + i) * ph, by + rise, bz + 1.4 * Math.cos(t * 0.8 + i) * ph);
+      this.bub.setMatrixAt(i, this.m4);
+    }
+    this.bub.instanceMatrix.needsUpdate = true;
+    (this.bub.material as THREE.MeshBasicMaterial).opacity = 0.18 + 0.42 * grow;
+    // cast + effect cards
     const right = V(0, 0, 0).setFromMatrixColumn(cam.matrixWorld, 0);
     const st = stage(id, t, { pos: cam.position, right });
-    this.frustum.setFromProjectionMatrix(this.m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     let ai = 0;
     const used: Actor[] = [];
     for (const p of st.places) {
       const sc2 = p.scale ?? 1;
-      if (!this.frustum.intersectsSphere(this.sph.set(this.v.set(p.x, p.y + 1.1 * sc2, p.z), 3.5))) continue;
-      const a = this.actor(ai++);
-      const [w, h, k] = p.size ?? [300, 500, 0.5];
-      a.r = this.pool.req(p.key, w, h, k, p.draw);
-      a.mesh.visible = true;
-      a.mesh.position.set(p.x, p.y, p.z);
-      a.mesh.rotation.set(0, p.yaw ?? Math.atan2(cam.position.x - p.x, cam.position.z - p.z), p.roll ?? 0);
-      a.mesh.scale.set(p.mirror ? -sc2 : sc2, sc2, sc2);
-      a.mesh.castShadow = L.actorShadow;
-      used.push(a);
+      {
+        const a = this.actor(ai++);
+        const [w, h, k] = p.size ?? [300, 500, 0.5];
+        a.r = this.pool.req(p.key, w, h, k, p.draw);
+        a.mesh.visible = true;
+        a.mesh.position.set(p.x, p.y, p.z);
+        a.mesh.rotation.set(0, p.yaw ?? Math.atan2(cam.position.x - p.x, cam.position.z - p.z), p.roll ?? 0);
+        a.mesh.scale.set(p.mirror ? -sc2 : sc2, sc2, sc2);
+        a.mesh.receiveShadow = true;
+        used.push(a);
+      }
     }
     for (let i = ai; i < this.actors.length; i++) this.actors[i].mesh.visible = false;
     let fi = 0;
     const fused: Fx[] = [];
     for (const p of st.fx) {
-      if (!this.frustum.intersectsSphere(this.sph.set(this.v.set(p.x, p.y, p.z), Math.max(Math.abs(p.w), p.h)))) continue;
       const e2 = this.fx(fi++);
       e2.r = this.pool.req(p.key, p.cw, p.ch, 1, p.draw);
       e2.use(!!p.soft);
       e2.mesh.visible = true;
       e2.mesh.position.set(p.x, p.y, p.z);
       if (p.flat) e2.mesh.rotation.set(-Math.PI / 2, 0, p.rot ?? 0);
-      else if (p.yaw !== undefined) e2.mesh.rotation.set(0, p.yaw, p.rot ?? 0);
-      else if (p.up) e2.mesh.rotation.set(0, Math.atan2(cam.position.x - p.x, cam.position.z - p.z), p.rot ?? 0);
-      else { e2.mesh.quaternion.copy(cam.quaternion); e2.mesh.rotateZ(p.rot ?? 0); }
+      else e2.mesh.quaternion.copy(cam.quaternion);
       e2.mesh.scale.set(p.w, p.h, 1);
       fused.push(e2);
     }
