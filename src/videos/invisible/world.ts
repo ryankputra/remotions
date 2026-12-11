@@ -61,20 +61,30 @@ const planetTex = () => ctex("planet", 2048, 1024, (g, rnd) => {
   g.fillStyle = "#1b5a3c"; g.fillRect(0, Y(78) - 3, 2048, 7);   // the coast of the polar field
   // ice: only Antarctica
   g.fillStyle = ICE; g.fillRect(0, Y(-72), 2048, 1024 - Y(-72));
-  const land = (pts: [number, number][], fill: string) => {
-    g.beginPath();
-    pts.forEach(([lo, la], i) => (i ? g.lineTo(X(lo), Y(la)) : g.moveTo(X(lo), Y(la))));
-    g.closePath();
-    g.fillStyle = fill; g.fill();
-    g.lineJoin = "round"; g.lineWidth = 7; g.strokeStyle = "#1b5a3c"; g.stroke();  // ink coastline
+  const chaikin = (p: [number, number][], n = 2): [number, number][] => {
+    let q = p;
+    for (let k = 0; k < n; k++) {
+      const r: [number, number][] = [];
+      for (let i = 0; i < q.length; i++) {
+        const a = q[i], b = q[(i + 1) % q.length];
+        r.push([0.75 * a[0] + 0.25 * b[0], 0.75 * a[1] + 0.25 * b[1]], [0.25 * a[0] + 0.75 * b[0], 0.25 * a[1] + 0.75 * b[1]]);
+      }
+      q = r;
+    }
+    return q;
   };
-  for (const c of CONT) {
-    land(c, LAND);
-    // a beach rim, then a darker inner mass: one pass each, so the continent reads as a painted blob
-    g.save(); g.globalAlpha = 0.45;
-    g.beginPath(); c.forEach(([lo, la], i) => (i ? g.lineTo(X(lo), Y(la)) : g.moveTo(X(lo), Y(la)))); g.closePath();
-    g.lineWidth = 22; g.strokeStyle = SAND; g.stroke(); g.restore();
-  }
+  const land = (pts: [number, number][], fill: string) => {
+    const P = chaikin(pts.map(([lo, la]): [number, number] => [X(lo), Y(la)]));
+    g.beginPath();
+    P.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+    g.closePath();
+    g.lineJoin = "round";
+    g.globalAlpha = 0.3; g.lineWidth = 14; g.strokeStyle = SAND; g.stroke();   // a beach just outside the coast
+    g.globalAlpha = 1;
+    g.fillStyle = fill; g.fill();
+    g.lineWidth = 6; g.strokeStyle = "#1b5a3c"; g.stroke();                    // ink coastline
+  };
+  for (const c of CONT) land(c, LAND);
   for (let i = 0; i < 26; i++) { // deserts and forests: soft patches inside the landmasses
     const c = CONT[Math.floor(rnd() * CONT.length)];
     const p = c[Math.floor(rnd() * c.length)];
@@ -154,11 +164,11 @@ export class World {
         const n = i + ti * per;
         const z = 0.05 + 0.95 * ((n * 0.6180339887) % 1);          // even band of latitude, no clumps
         const a = n * 2.399963 * 3;                                  // golden-angle spread around the axis
-        const el = Math.asin(Math.min(1, z));
+        const el = Math.asin(Math.min(1, z)) + 0.015 * (((n * 0.4142135) % 1) - 0.5);
         nrm.set(Math.cos(el) * Math.cos(a), Math.sin(el), Math.cos(el) * Math.sin(a)).normalize();
         rt.crossVectors(up, nrm); if (rt.lengthSq() < 1e-4) rt.set(1, 0, 0); rt.normalize();
         up2.crossVectors(nrm, rt).normalize();
-        const h = 1.9 + 0.5 * ((n * 0.7548776662) % 1);
+        const h = 1.05 + 0.35 * ((n * 0.7548776662) % 1);
         // leave the polar field clear for the near cast (their cards stand upright; instanced ones would lie flat there)
         const k = z > 0.965 ? 0 : 1;
         m.makeBasis(rt.clone().multiplyScalar(0.62 * h * k), up2.clone().multiplyScalar(h * k), nrm);
