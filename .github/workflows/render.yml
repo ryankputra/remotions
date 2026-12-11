@@ -1,9 +1,12 @@
 # Renders InvisibleShort as small parallel blocks on GitHub runners, then concatenates and muxes the mix.
-# Run it from the repo's Actions tab: "Render video" -> Run workflow.
+# Runs from the Actions tab ("Render video" -> Run workflow) or on its own when src/ changes.
 name: Render video
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - 'src/**'
 
 permissions:
   contents: write   # the assemble job publishes the video as a release asset

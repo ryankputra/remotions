@@ -1,6 +1,6 @@
 // Effect cards for the water what-if: a 3D-ish spinning question mark, a bottle, a giant refill bottle, a water
 // jet, fire, sweat drops and a splash. All drawn with the Pen API in the given canvas size.
-import { Pen, INK } from "./toon";
+import { Pen, P2, INK } from "./toon";
 import { fxQuestion } from "./fx6";
 import { fxSweat } from "./fx2";
 import { fxSplash } from "./toon";
@@ -56,31 +56,33 @@ export const fxGalon = (p: Pen) => {
   g.beginPath(); g.moveTo(78, 130); g.lineTo(78, 300); g.stroke();
 };
 
-/** a high-pressure water jet spraying right from (0,0) of the card, 800 x 260 design */
+/** a high-pressure water jet spraying right from (0,0) of the card, 900 x 300 design:
+ *  a tight nozzle, then a wavy ink-edged plume of water that fans out with a white pressure core */
 export const fxJet = (p: Pen, k = 1) => {
-  const g = p.g;
-  // main jet: tapering cone of water
-  const grad = g.createLinearGradient(0, 0, 800, 0);
-  grad.addColorStop(0, "rgba(210,240,255,0.95)"); grad.addColorStop(1, "rgba(120,190,235,0.2)");
-  g.fillStyle = grad;
-  g.beginPath();
-  g.moveTo(10, 130 - 26 * k);
-  g.quadraticCurveTo(300, 130 - 60 * k, 790, 130 - 10 * k);
-  g.lineTo(790, 130 + 10 * k);
-  g.quadraticCurveTo(300, 130 + 60 * k, 10, 130 + 26 * k);
-  g.closePath(); g.fill();
-  // white core
-  g.strokeStyle = "rgba(255,255,255,0.9)"; g.lineWidth = 10 * k; g.lineCap = "round";
-  g.beginPath(); g.moveTo(20, 130); g.quadraticCurveTo(320, 120, 780, 128); g.stroke();
-  // droplets
-  g.fillStyle = "rgba(160,215,245,0.9)";
-  for (let i = 0; i < 14; i++) {
-    const u = (i * 0.071 + k * 0.13) % 1, x = 60 + u * 700, y = 130 + Math.sin(i * 2.4 + k * 9) * (18 + u * 70) * k;
-    g.beginPath(); g.arc(x, y, (1 - u) * 9 * k + 3, 0, Math.PI * 2); g.fill();
+  const g = p.g, ph = (k % 1) * Math.PI * 2;
+  const half = (x: number) => (12 + 116 * Math.pow(x / 900, 0.55)) * (0.86 + 0.14 * Math.sin(x * 0.03 - ph));
+  const edge = (x: number, s: number) => 150 + s * half(x) + 5 * Math.sin(x * 0.06 - ph * 1.7 + (s > 0 ? 0.7 : 0));
+  const top: P2[] = [], bot: P2[] = [];
+  for (let i = 0; i <= 16; i++) { const x = 4 + (i / 16) * 896; top.push([x, edge(x, -1)]); bot.push([x, edge(x, 1)]); }
+  const ring = [...top, ...[...bot].reverse()];
+  g.beginPath(); ring.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath();
+  g.fillStyle = "rgba(198,232,250,0.92)"; g.fill();
+  g.strokeStyle = INK; g.lineWidth = 8; g.lineJoin = "round"; g.stroke();
+  // white pressure core and streaks, wobbling along the stream
+  for (const [o, w, a] of [[-24, 8, "rgba(255,255,255,0.8)"], [0, 13, "rgba(255,255,255,0.95)"], [26, 7, "rgba(255,255,255,0.65)"]] as const) {
+    const pts: P2[] = [];
+    for (let i = 0; i <= 12; i++) { const x = 18 + (i / 12) * 870; pts.push([x, 150 + o * (x / 900) + 4 * Math.sin(x * 0.05 - ph * 1.5)]); }
+    p.band(pts, a, w, 0, "round");
   }
-  // spray fan at the mouth
-  g.fillStyle = "rgba(235,250,255,0.85)";
-  g.beginPath(); g.ellipse(24, 130, 30 * k, 40 * k, 0, 0, Math.PI * 2); g.fill();
+  // droplets flung off the edges
+  g.fillStyle = "rgba(214,241,255,0.95)";
+  for (let i = 0; i < 30; i++) {
+    const u = (i * 0.137 + k * 0.19) % 1, x = 40 + u * 850, s = i % 2 ? 1 : -1;
+    const y = 150 + s * (half(x) + 8 + 34 * ((i * 0.311) % 1));
+    g.beginPath(); g.arc(x, y, 3 + 7 * ((i * 0.577) % 1) * (0.4 + u), 0, Math.PI * 2); g.fill();
+  }
+  // the nozzle: a bright burst right at the mouth
+  p.ell(16, 150, 15, 22, "rgba(250,254,255,0.95)", 6);
 };
 
 /** a cartoon flame, 200 x 260 design */
@@ -113,7 +115,43 @@ export const fxFire = (p: Pen, k = 0) => {
   g.fill();
 };
 
-/** impact burst (the sneeze / the hole), 300 x 300 design */
+/** the water bursting against the neighbour's wall: a splat with droplets, 400 x 400 design */
+export const fxHit = (p: Pen, k = 1) => {  const g = p.g, c = 200;
+  const pts: P2[] = [];
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2, r = (c - 20) * (i % 2 ? 1 : 0.6) * Math.min(1, k * 1.4);
+    pts.push([c + r * Math.cos(a) * 1.15, c + r * Math.sin(a)]);
+  }
+  p.poly(pts, "rgba(196,232,250,0.92)", 9);
+  p.ell(c, c, 62 * k, 54 * k, "rgba(250,254,255,0.95)", 7);
+  g.fillStyle = "rgba(214,241,255,0.95)";
+  for (let i = 0; i < 12; i++) {
+    const a = ((12 + i * 29) * Math.PI) / 180, d = (110 + 90 * ((i * 0.37) % 1)) * k;
+    g.beginPath(); g.arc(c + d * Math.cos(a), c + d * Math.sin(a) * 0.9, 7 + 9 * ((i * 0.61) % 1), 0, Math.PI * 2); g.fill();
+  }
+};
+
+/** the wall knocked open: a jagged plaster rim around a dark hole, 400 x 400 design (placed flat on the wall) */
+export const fxHole = (p: Pen) => {
+  const c = 200;
+  const jag = (r: number, seed: number) => {
+    const out: P2[] = [];
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2, q = 0.72 + 0.28 * Math.abs(Math.sin(i * seed));
+      out.push([c + r * q * Math.cos(a) * 1.05, c + r * q * Math.sin(a)]);
+    }
+    return out;
+  };
+  p.poly(jag(160, 2.3), "#efdcb8", 9);   // broken plaster rim
+  p.poly(jag(122, 1.7), "#2a2228", 9);    // the dark inside of the house
+  p.poly(jag(74, 3.1), "rgba(40,34,40,0.9)", 5); // deeper
+  const g = p.g;
+  g.strokeStyle = INK; g.lineWidth = 5; g.lineCap = "round";
+  for (const [a, l] of [[0.4, 118], [1.9, 96], [3.4, 110], [4.9, 84]] as const) {
+    g.beginPath(); g.moveTo(c + 130 * Math.cos(a), c + 130 * Math.sin(a)); g.lineTo(c + (130 + l) * Math.cos(a), c + (130 + l) * Math.sin(a)); g.stroke();
+  }
+};
+/** impact burst (the sneeze), 300 x 300 design */
 export const fxImpact = (p: Pen, k = 1) => {
   const g = p.g;
   g.strokeStyle = "#fff3b0"; g.lineWidth = 12 * k; g.lineCap = "round";

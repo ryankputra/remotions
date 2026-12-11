@@ -3,6 +3,7 @@
 import React from "react";
 import { AbsoluteFill, useCurrentFrame } from "remotion";
 import { W, FPS, fadeAt, clamp01, smooth } from "./story";
+import { CAPS } from "./captions";
 
 const FONT = "SubFont, 'Arial Black', sans-serif";
 const INK = "#1d1622";
@@ -105,21 +106,15 @@ const Gauge: React.FC<{ f: number }> = ({ f }) => {
   );
 };
 
-/** the belly measurement card during day 5 (the gallon comparison) */
-const Belly: React.FC<{ f: number }> = ({ f }) => {
-  const a = F(W.galon), b = F(W.lompat) + 4;
-  if (f < a || f >= b) return null;
-  const k = ease((f - a) / 8) * fadeOut(f, b);
-  const gr = ease((f - a) / 20);
+/** burned-in subtitles: the same chunks as .tayang/layers.json, in the chips' flat cream pill */
+const Captions: React.FC<{ f: number }> = ({ f }) => {
+  const c = CAPS.find((x) => f >= x.a && f < x.b);
+  if (!c) return null;
+  const k = ease((f - c.a) / 5) * fadeOut(f, c.b, 4);
   return (
-    <g opacity={k} transform="translate(330 1620)">
-      <rect x={-230} y={-120} width={460} height={240} rx={38} fill="#fbf7ee" stroke={INK} strokeWidth={10} />
-      <text x={0} y={-66} textAnchor="middle" fontFamily={FONT} fontSize={36} fill={INK}>perut kamu</text>
-      <g transform="translate(-90 50)">
-        <ellipse cx={0} cy={0} rx={62 + 14 * gr} ry={52 + 18 * gr} fill="#f2b8a0" stroke={INK} strokeWidth={8} />
-      </g>
-      <text x={60} y={-4} textAnchor="middle" fontFamily={FONT} fontSize={52} fill="#2f8a8a" stroke={INK} strokeWidth={8} paintOrder="stroke" strokeLinejoin="round">≈ galon</text>
-      <text x={60} y={52} textAnchor="middle" fontFamily={FONT} fontSize={32} fill={INK}>isi ulang</text>
+    <g transform={`translate(540 1440) scale(${0.9 + 0.1 * k})`} opacity={Math.min(1, k * 1.4)}>
+      <rect x={-360} y={-52} width={720} height={104} rx={52} fill="#fff6d8" stroke={INK} strokeWidth={9} />
+      <text x={0} y={22} textAnchor="middle" fontFamily={FONT} fontSize={62} fill={INK}>{c.text}</text>
     </g>
   );
 };
@@ -139,7 +134,7 @@ export const Overlay: React.FC = () => {
         <Chip f={f} a={F(W.day5) - 3} b={F(W.kapasitas) + 40} text="HARI 5" />
         <Chip f={f} a={F(W.day7) - 3} b={F(W.dewa) + 40} text="HARI 7" col="#ffe9c4" />
         <Gauge f={f} />
-        <Belly f={f} />
+        <Captions f={f} />
         <DataCard f={f} a={F(W.fokus)} b={F(W.day3) - 6} x={290} y={1600} title="fokus" body="↑" col="#7cc4e8" />
         <DataCard f={f} a={F(W.mandi)} b={F(W.bertenaga) + 30} x={790} y={1600} title="ke kamar mandi" body="× sering" col="#e07a3a" />
         <DataCard f={f} a={F(W.kocok)} b={F(W.day7) - 6} x={330} y={1600} title="suara di badan" body="kocok-kocok" col="#2f8a8a" />

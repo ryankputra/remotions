@@ -94,11 +94,11 @@ const C: Record<number, Key[]> = {
   3: [{ f: F(13.9), s: (f) => dolly([hx + 1.2, 1.5, hz + 3.8], [hx + 2.4, 1.2, hz], pushK(f, F(13.9), 0.002), { fov: 44 }) }],
   4: [{ f: F(19.4), s: (f) => dolly([wx + 1.6, 1.5, wz + 4.4], [wx - 0.3, 1.1, wz], pushK(f, F(19.4), 0.0022, 0.004, 12), { fov: 46, roll: 0.02 }) }],
   5: [{ f: F(22.4), s: (f) => dolly([kx - 0.4, 1.4, kz + 3.2], [kx, 1.15, kz], pushK(f, F(22.4), 0.002), { fov: 44 }) },
-      { f: F(W.galon), dur: 30, s: (f) => dolly([kx + 0.2, 1.25, kz + 1.9], [kx, 1.05, kz], pushK(f, F(W.galon), 0.0016), { fov: 40 }) }],
+      { f: F(W.galon), dur: 30, s: (f) => dolly([kx + 0.25, 1.3, kz + 2.75], [kx, 1.2, kz], pushK(f, F(W.galon), 0.0014), { fov: 40 }) }],
   6: [{ f: F(29.7), s: (f) => dolly([kx + 1.8, 1.7, kz + 3.6], [kx, 1.3, kz], pushK(f, F(29.7), 0.0022), { fov: 46 }) }],
   7: [{ f: F(33.4), s: (f) => dolly([sx2 + 1.6, 1.6, sz2 + 4.6], [sx2, 1.3, sz2], pushK(f, F(33.4), 0.0018), { fov: 46 }) }],
-  8: [{ f: F(38.5), s: (f) => dolly([sx2 + 0.5, 1.5, sz2 + 2.2], [sx2, 1.5, sz2], pushK(f, F(38.5), 0.002, 0.01, 10), { fov: 40 }) }],
-  9: [{ f: F(42.5), s: (f) => dolly([sx2 + 2.6, 1.8, sz2 + 5.6], [sx2 + 4, 2.0, sz2 - 3], pushK(f, F(42.5), 0.002), { fov: 48, roll: 0.03 }) }],
+  8: [{ f: F(38.5), s: (f) => dolly([sx2 + 1.3, 1.72, sz2 + 4.0], [sx2 + 0.3, 1.42, sz2], pushK(f, F(38.5), 0.002, 0.01, 10), { fov: 46 }) }],
+  9: [{ f: F(42.5), s: (f) => dolly([sx2 + 2.6, 1.8, sz2 + 5.6], [sx2 + 5.6, 1.7, sz2 - 4.4], pushK(f, F(42.5), 0.0018), { fov: 46, roll: 0.02 }) }],
 };
 export const camAt = (id: number, f: number): Cam => run(C[id], f);
 export type Dof = { f: number; dur?: number; cInf: number; focus?: (f: number) => V3 };

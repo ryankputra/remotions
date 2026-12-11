@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { Pen, bodyFront, bodySide, SKINS, fxShadow, fxContact, Outfit, Expr, FrontOpts, SideOpts } from "./toon";
 import { fxSweat } from "./fx2";
 import { fxQuestion } from "./fx6";
-import { fxBottle, fxGalon, fxJet, fxFire, fxImpact } from "./fx9";
+import { fxBottle, fxJet, fxImpact, fxHit, fxHole } from "./fx9";
 import { FPS, SHOTS, W, smooth, clamp01, YOU, HALL, WC, STREET, HOUSE_N, TOILET } from "./story";
 import { NOINK } from "./ink";
 import { cardShade, blobMaterial, CARD_K } from "./cardshade";
@@ -256,38 +256,45 @@ export const stage = (id: number, t: number, cam: CamInfo): Stage => {
       hero(tx - 0.7, tz + 1.4, { expr: "laugh", wave: q(Math.sin(t * 9), 20) });
       break;
     }
-    case 5: { // day 5: the belly like a refill gallon, bladder evolving beyond
-      const grow = smooth((t - W.galon + L) / 0.7);
-      hero(kx, kz, { expr: grow > 0.5 ? "shock" : "grin" });
-      if (grow > 0) card(c, "galon", 360, 520, fxGalon, kx + 0.75, 0.55, kz + 0.25, 0.62 * grow, 0.9 * grow);
+    case 5: { // day 5: the belly swells into a refill gallon of water (a water line through the shirt)
+      const grow = smooth((t - W.perut + L) / 1.5);
+      const wob = 0.05 * grow * Math.sin((t - W.perut) * 6);
+      hero(kx, kz, { expr: grow > 0.55 ? "shock" : "grin", belly: q(grow + wob, 20) });
       break;
     }
-    case 6: { // day 5: jump, the water sloshing inside
+    case 6: { // day 5: jump, the water belly sloshing inside
       const jump = Math.abs(Math.sin(clamp01((t - W.lompat) / 1.4) * Math.PI * 3));
-      hero(kx, kz, { expr: "laugh", mode: "stand", tilt: 4 * Math.sin(t * 9), headTilt: 5 * Math.sin(t * 8) }, t > W.lompat ? 0.18 * jump : 0);
+      hero(kx, kz, { expr: "laugh", mode: "stand", tilt: 4 * Math.sin(t * 9), headTilt: 5 * Math.sin(t * 8), belly: q(0.86 + 0.12 * Math.sin(t * 7), 20) },
+        t > W.lompat ? 0.18 * jump : 0);
       const k = pop((t - W.kocok + L) / 0.25);
       if (k > 0) card(c, `slosh${Math.round(t * 4) % 6}`, 300, 300, (p) => fxImpact(p, 0.7), kx, 1.2, kz + 0.2, 0.7 * k, 0.7 * k);
       break;
     }
     case 7: { // day 7: street, god-level fluid overload (the world turns golden)
-      hero(sx, sz, { expr: "shock", lookUp: 0.4 });
+      hero(sx, sz, { expr: "shock", lookUp: 0.4, belly: 0.9 });
       const k = pop((t - W.dewa + L) / 0.3);
       if (k > 0) card(c, `dewa${Math.round(t * 3) % 6}`, 300, 300, (p) => fxImpact(p, k), sx + 0.9, 2.1, sz, 0.6 * k, 0.6 * k);
       stand(c, 1, WIFE, "wife", hx - 1.5, hz + 3.0, { expr: "neutral", look: 1 });
       break;
     }
-    case 8: { // the sneeze: a high-pressure jet from the mouth
-      const u = clamp01((t - W.semprot + L) / 0.5);
-      hero(sx, sz, { expr: t > W.bersin - L ? "pained" : "nervous", headTilt: -6 * u });
-      if (u > 0) card(c, `jet${Math.round(u * 10)}`, 800, 260, (p) => fxJet(p, u), sx + 0.25, 1.55, sz + 0.3, 3.2 * u, 1.04 * u, { rot: 0.1 * u });
+    case 8: { // the sneeze: a high-pressure hose blast from the mouth, out of frame
+      const blast = t > W.semprot - L;
+      hero(sx, sz, { expr: t > W.bersin - L ? "pained" : "nervous", headTilt: -6 * clamp01((t - W.semprot) / 0.5), belly: 0.9 });
+      if (blast) card(c, `jet${Math.round(t * 8) % 8}`, 900, 300, (p) => fxJet(p, t * 1.3), sx + 1.3, 1.5, sz + 0.12, 2.6, 0.5, { rot: 0.05 });
       break;
     }
-    case 9: { // the blast hits: fire hydrant joke, then the neighbour's wall gives way
-      const hit = t > W.fire - L ? 1 : 0;
-      hero(sx, sz, { expr: "shock", tilt: -6 });
-      stand(c, 1, WIFE, "wife", hx - 1.5, hz + 3.0, { expr: hit ? "shock" : "neutral", look: 1 });
-      if (t > W.bobol - L) card(c, `impact${Math.round(t * 4) % 4}`, 300, 300, (p) => fxImpact(p, 1.1), hx + 1.7, 1.5, hz + 2.9, 1.1, 1.1);
-      else if (t > W.fire - L) card(c, `fire${Math.round(t * 6) % 6}`, 200, 260, (p) => fxFire(p, t * 6), hx + 2.6, 0.5, hz + 2.9, 0.5, 0.65);
+    case 9: { // the blast hits: the stream pours into the neighbour's wall until it breaks open
+      const hit = t > W.fire - L, broke = t > W.bobol - L;
+      const hx2 = hx + 0.4, hz2 = hz + 2.85, hy2 = 1.82;
+      hero(sx, sz, { expr: "shock", tilt: -6, belly: 0.9 });
+      stand(c, 1, WIFE, "wife", hx - 0.8, hz + 3.0, { expr: hit ? "shock" : "neutral", look: 1 });
+      // the hose still blasting from the street into the wall (fixed yaw: it lies along the street)
+      card(c, `jet9${Math.round(t * 8) % 8}`, 900, 300, (p) => fxJet(p, 1.3 * t), (sx + hx2) / 2, hy2, (sz + hz2) / 2, 8.9, 0.55,
+        { yaw: Math.atan2(sz - hz2, hx2 - sx) });
+      if (broke) {
+        const g2 = smooth((t - W.bobol) / 0.45), hs = 1.1 + 1.0 * g2;
+        card(c, "hole", 400, 400, fxHole, hx2, 1.62, hz2 + 0.06, hs, hs, { yaw: 0 });
+      } else if (hit) card(c, `hit${Math.round(t * 6) % 6}`, 400, 400, (p) => fxHit(p, 0.55), hx2, hy2, hz2 + 0.2, 0.85, 0.85);
       break;
     }
   }

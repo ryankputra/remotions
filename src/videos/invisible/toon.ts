@@ -20,7 +20,7 @@ export type Outfit = {
   build?: Build; tie?: string; apron?: string; glasses?: boolean; shades?: boolean; tattoo?: boolean; shorts?: string;
   /** pyjama stripes on the jacket (colour) */ stripes?: string;
 };
-type P2 = [number, number];
+export type P2 = [number, number];
 
 const rad = (d: number) => (d * Math.PI) / 180;
 const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
@@ -448,6 +448,7 @@ export type FrontOpts = {
   /** canvas angle the key light comes FROM (painted crescent + thick outline side) */
   light?: number; facing?: -1 | 0 | 1; seed?: number; gcol?: string;
   /** invisible body: clothes only (no head, hands or feet) */ noSkin?: boolean;
+  /** bloated water belly 0..1: the shirt swells into a pear, full of water (day 5) */ belly?: number;
 };
 
 let NOSKIN = false;
@@ -509,10 +510,11 @@ export const bodyFront = (p: Pen, o: Outfit, opts: FrontOpts) => {
   const A = tilt + sway;
   p.rot = A ? [rad(A), 300, hipY] : null;
   const dress = !!o.dress && mode !== "sit" && mode !== "fall";
-  const T: Blob = { a: ((Bd.tw / 2) * W) / 1.06, b: 0.5 * (torsoBot - (chin - 0.25 * HH)), nTop: 2.2, nBot: 2.6, egg: o.build === "stout" ? 0.17 : 0.12,
-    asym: 0.04 * facing, rot: 0, noise: 0.006, seed: seed + 7 };
+  const bl = clamp(opts.belly ?? 0, 0, 1), wide = 1 + 0.5 * bl;
+  const T: Blob = { a: (((Bd.tw / 2) * W) / 1.06) * wide, b: 0.5 * (torsoBot - (chin - 0.25 * HH)) * (1 + 0.22 * bl), nTop: 2.2, nBot: 2.6,
+    egg: (o.build === "stout" ? 0.17 : 0.12) + 0.3 * bl, asym: 0.04 * facing, rot: 0, noise: 0.006, seed: seed + 7 };
   const tcx = 300 + 3 * u * facing, tcy = torsoBot - T.b, tp = blobPts(tcx, tcy, T);
-  const sh = (side: number): P2 => [tcx + side * 0.85 * T.a, chin + 0.12 * HH];
+  const sh = (side: number): P2 => [tcx + side * (0.85 * T.a) / wide, chin + 0.12 * HH];
   const hang = (side: number, fwd: number): [P2, P2, P2] => {
     const S = sh(side), ex = tcx + side * (1.12 * T.a + 4 * u);
     const hx = ex + side * 3 * u - side * 6 * u * Math.max(0, fwd) + side * 4 * u * Math.max(0, -fwd);
@@ -597,6 +599,13 @@ export const bodyFront = (p: Pen, o: Outfit, opts: FrontOpts) => {
   } else {
     p.gradFill(tp, o.jacket, mul(o.jacket, SH_CLOTH), light);
     p.clip(tp, () => {
+      if (bl > 0.02) { // the belly is full of water: a curved water line and a blue fill through the stretched shirt
+        const wl = torsoBot - T.b * (0.5 + 0.6 * bl), ry = Math.max(1, (torsoBot - wl) / 2);
+        p.ell(tcx, wl + ry, 1.35 * T.a, ry, "rgba(70,168,225,0.3)", 0);
+        const arc: P2[] = [];
+        for (let i = 0; i <= 4; i++) { const u = i / 4; arc.push([tcx + (u - 0.5) * 2.6 * T.a, wl + 0.16 * T.b * bl * (1 - (2 * u - 1) ** 2)]); }
+        p.band(arc, "rgba(238,251,255,0.9)", 3.2 * u, 0);
+      }
       if (o.stripes) for (let k = -4; k <= 4; k++) p.band([[tcx + k * 0.24 * T.a, chin - 0.5 * HH], [tcx + k * 0.24 * T.a, torsoBot + 0.2 * HH]], o.stripes, 0.07 * T.a, 0);
       if (o.belt) {
         for (const s of [-1, 1]) p.band([[tcx - s * 0.75 * T.a, chin - 0.05 * HH], [tcx + s * 0.8 * T.a, torsoBot - 0.1 * HH]], o.belt!, 5.5 * u, 1.8 * u);
@@ -610,7 +619,7 @@ export const bodyFront = (p: Pen, o: Outfit, opts: FrontOpts) => {
         p.poly([[tcx - 4 * u, chin + 0.04 * HH], [tcx + 4 * u, chin + 0.04 * HH], [tcx + 7 * u, chin + 0.62 * HH], [tcx, chin + 0.72 * HH], [tcx - 7 * u, chin + 0.62 * HH]], o.tie, 1.6 * u);
       }
       for (let i = 0; i < (o.tie || o.apron ? 0 : 4); i++) {
-        const y = chin + 0.12 * HH + i * 0.2 * HH;
+        const y = chin + 0.12 * HH + i * 0.2 * HH * (1 + 0.3 * bl);
         if (o.sash && Math.abs(y - (torsoBot - 0.32 * HH)) < 0.08 * HH) continue;
         p.dot(tcx + 2 * u * facing, y, 2.2 * u + 0.8 * u, INK); p.dot(tcx + 2 * u * facing, y, 2.2 * u, o.buttons ?? shade(o.jacket, 0.7));
       }

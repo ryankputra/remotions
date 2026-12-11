@@ -12,12 +12,13 @@ const inputProps = process.env.PROPS ? JSON.parse(process.env.PROPS) : {};
 const browserExecutable = process.env.CHROME || null;
 const compId = process.env.COMP || "BridgeShort";
 const chromiumOptions = { gl: "angle" };
+const png = prefix.endsWith(".png");
 const serveUrl = await bundle({ entryPoint: path.resolve(process.env.BRIDGE_ENTRY || "src/index.ts"), publicDir: path.resolve("public") });
 const composition = await selectComposition({ serveUrl, id: compId, browserExecutable, chromiumOptions });
 const onBrowserLog = (l) => { if (l.type === "error" || l.type === "warning") console.log(`[${l.type}]`, l.text.slice(0, 300)); };
 for (const f of frames.split(",").map(Number)) {
   const t0 = Date.now();
-  await renderStill({ composition, serveUrl, frame: f, output: `${prefix}${f}.jpg`, imageFormat: "jpeg", jpegQuality: 88, scale: Number(scale), inputProps,
+  await renderStill({ composition, serveUrl, frame: f, output: `${prefix}${f}.${png ? "png" : "jpg"}`, imageFormat: png ? "png" : "jpeg", jpegQuality: 88, scale: Number(scale), inputProps,
     browserExecutable, chromiumOptions, timeoutInMilliseconds: 180000, onBrowserLog });
   console.log("still", f, ((Date.now() - t0) / 1000).toFixed(1) + "s");
 }
