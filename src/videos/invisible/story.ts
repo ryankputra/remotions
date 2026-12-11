@@ -48,7 +48,7 @@ export const SHOTS: ShotDef[] = [
   { id: 7, a: F(19.58), b: F(21.70), light: "day", sunAz: 125, sunEl: 40, gas: 0.55 },                             // what the gas is made of
   { id: 8, a: F(21.70), b: F(26.33), light: "day", sunAz: 130, sunEl: 44, gas: 0.6 },                              // only a third of them
   { id: 9, a: F(26.33), b: F(32.22), light: "golden", sunAz: 150, sunEl: 12, gas: 0.7 },                           // the sound
-  { id: 10, a: F(32.22), b: F(36.04), light: "grey", sunAz: 150, sunEl: 22, gas: 0.9, fogNear: 120, fogFar: 900 },  // the turn: it goes up
+  { id: 10, a: F(32.22), b: F(36.04), light: "grey", sunAz: 35, sunEl: 26, gas: 0.9, fogNear: 200, fogFar: 1400 },  // the turn: it goes up
   { id: 11, a: F(36.04), b: TOTAL, light: "day", sunAz: 120, sunEl: 34, gas: 0.98 },                               // the twist back to the viewer
 ];
 /** crossfades on the shots that stay in the same place (hard cuts on the big jumps) */
@@ -74,9 +74,9 @@ const CAM: Record<number, [CamKey, CamKey]> = {
   1: [{ pos: [2.4, 2.6, 7.8], look: [0, 1.3, -1.2], fov: 44, roll: -0.012 }, { pos: [1.9, 2.2, 6.0], look: [0, 1.25, -1.4], fov: 42, roll: -0.008, creep: 0.1 }],
   2: [{ pos: [1.3, 1.95, 4.2], look: [0, 1.45, 0], fov: 42 }, { pos: [0.9, 1.8, 3.2], look: [0, 1.5, 0], fov: 40, creep: 0.06 }],
   3: [{ pos: [2.2, 2.2, 5.2], look: [0, 1.2, -3], fov: 44 }, { pos: [5.5, 11.0, 20.0], look: [0, -1.0, -10], fov: 44 }],
-  4: [{ pos: [8, 34, 92], look: [0, -8, 0], fov: 40 }, { pos: [4, 30, 84], look: [0, -8, 0], fov: 40, creep: 0.08 }],
-  5: [{ pos: [58, 30, 66], look: [0, -10, 0], fov: 38 }, { pos: [70, 26, 52], look: [0, -10, 0], fov: 38, creep: 0.05 }],
-  6: [{ pos: [40, 34, 74], look: [0, -6, 0], fov: 40 }, { pos: [30, 30, 70], look: [0, -6, 0], fov: 40, creep: 0.06 }],
+  4: [{ pos: [6, 44, 196], look: [0, -16, 0], fov: 40 }, { pos: [2, 40, 178], look: [0, -16, 0], fov: 40, creep: 0.06 }],
+  5: [{ pos: [96, 46, 206], look: [0, -18, 0], fov: 38 }, { pos: [70, 44, 224], look: [0, -18, 0], fov: 38, creep: 0.05 }],
+  6: [{ pos: [8, 62, 238], look: [0, -28, 0], fov: 40 }, { pos: [2, 54, 220], look: [0, -26, 0], fov: 40, creep: 0.05 }],
   7: [{ pos: [3.0, 3.4, 9.5], look: [0, 0.9, -5], fov: 42 }, { pos: [2.0, 3.0, 8.2], look: [0, 0.8, -5.5], fov: 42, creep: 0.05 }],
   8: [{ pos: [1.5, 2.1, 5.0], look: [0, 1.35, -1.5], fov: 42 }, { pos: [1.0, 1.9, 3.9], look: [0, 1.4, -1.8], fov: 41, creep: 0.07 }],
   9: [{ pos: [-8.5, 2.4, 12.5], look: [2.0, 1.2, 0], fov: 44, roll: 0.012 }, { pos: [-6.0, 2.2, 10.0], look: [2.4, 1.2, 0], fov: 42, creep: 0.05 }],
