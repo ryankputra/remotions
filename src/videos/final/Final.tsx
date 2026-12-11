@@ -9,7 +9,7 @@ export type Chunk = { text: string; a: number; b: number }; // frames
 
 const FPS = 30;
 const fontHandle = { done: false };
-const loadFont = () => {
+export const loadFont = () => {
   if (fontHandle.done || typeof document === "undefined") return;
   fontHandle.done = true;
   const h = delayRender("subtitle font");

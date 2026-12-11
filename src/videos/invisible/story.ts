@@ -80,7 +80,7 @@ const CAM: Record<number, [CamKey, CamKey]> = {
   7: [{ pos: [3.0, 3.4, 9.5], look: [0, 0.9, -5], fov: 42 }, { pos: [2.0, 3.0, 8.2], look: [0, 0.8, -5.5], fov: 42, creep: 0.05 }],
   8: [{ pos: [1.5, 2.1, 5.0], look: [0, 1.35, -1.5], fov: 42 }, { pos: [1.0, 1.9, 3.9], look: [0, 1.4, -1.8], fov: 41, creep: 0.07 }],
   9: [{ pos: [-8.5, 2.4, 12.5], look: [2.0, 1.2, 0], fov: 44, roll: 0.012 }, { pos: [-6.0, 2.2, 10.0], look: [2.4, 1.2, 0], fov: 42, creep: 0.05 }],
-  10: [{ pos: [4, 12, 26], look: [0, -1, -4], fov: 44 }, { pos: [6, 26, 52], look: [0, -4, -6], fov: 42 }],
+  10: [{ pos: [24, 76, 270], look: [0, -22, 0], fov: 42 }, { pos: [8, 132, 250], look: [0, -30, 0], fov: 41, creep: 0.05 }],
   11: [{ pos: [2.0, 2.4, 5.6], look: [0, 1.45, -1.0], fov: 43 }, { pos: [1.5, 2.0, 4.4], look: [0, 1.4, -1.2], fov: 41, creep: 0.07 }],
 };
 export const camAt = (id: number, f: number): Cam => {
@@ -107,7 +107,7 @@ export const DOF: Dof[] = [
   { f: F(19.58), cInf: 7, focus: () => [0, 1.2, 0] },
   { f: F(21.7), cInf: 11, focus: () => [0, 1.3, 0] },
   { f: F(26.33), cInf: 10, focus: () => [0, 1.2, 0] },
-  { f: F(32.22), cInf: 5, focus: () => [0, -2, 0] },
+  { f: F(32.22), cInf: 4, focus: () => [0, -34, 0] },
   { f: F(36.04), cInf: 10, focus: () => [0, 1.3, 0] },
 ];
 export const dofAt = (f: number) => {

@@ -221,7 +221,7 @@ export const stage = (id: number, t: number, cam: CamInfo): Stage => {
       break;
     }
     case 9: { // the sound: low, long, everywhere
-      crowd(30, "pained" as FrontOpts["expr"], 50);
+      crowd(30, "dazed", 50);
       hero({ mode: "stand", expr: "nervous", tilt: 3, lift: 52, look: -0.2 }, 0);
       for (let i = 0; i < 10; i++) puff(i, W.hz + 0.35 * i, 3 + i * 0.8, i * 0.7, 0.8 + 0.2 * hh(i, 2));
       break;
