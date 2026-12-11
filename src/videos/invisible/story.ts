@@ -48,7 +48,7 @@ export const SHOTS: ShotDef[] = [
   { id: 7, a: F(19.58), b: F(21.70), light: "day", sunAz: 125, sunEl: 40, gas: 0.55 },                             // what the gas is made of
   { id: 8, a: F(21.70), b: F(26.33), light: "day", sunAz: 130, sunEl: 44, gas: 0.6 },                              // only a third of them
   { id: 9, a: F(26.33), b: F(32.22), light: "golden", sunAz: 150, sunEl: 12, gas: 0.7 },                           // the sound
-  { id: 10, a: F(32.22), b: F(36.04), light: "grey", sunAz: 35, sunEl: 26, gas: 0.9, fogNear: 200, fogFar: 1400 },  // the turn: it goes up
+  { id: 10, a: F(32.22), b: F(36.04), light: "golden", sunAz: 210, sunEl: 8, gas: 0.9, fogNear: 200, fogFar: 1600 },  // the turn: it goes up
   { id: 11, a: F(36.04), b: TOTAL, light: "day", sunAz: 120, sunEl: 34, gas: 0.98 },                               // the twist back to the viewer
 ];
 /** crossfades on the shots that stay in the same place (hard cuts on the big jumps) */
@@ -80,7 +80,7 @@ const CAM: Record<number, [CamKey, CamKey]> = {
   7: [{ pos: [3.0, 3.4, 9.5], look: [0, 0.9, -5], fov: 42 }, { pos: [2.0, 3.0, 8.2], look: [0, 0.8, -5.5], fov: 42, creep: 0.05 }],
   8: [{ pos: [1.5, 2.1, 5.0], look: [0, 1.35, -1.5], fov: 42 }, { pos: [1.0, 1.9, 3.9], look: [0, 1.4, -1.8], fov: 41, creep: 0.07 }],
   9: [{ pos: [-8.5, 2.4, 12.5], look: [2.0, 1.2, 0], fov: 44, roll: 0.012 }, { pos: [-6.0, 2.2, 10.0], look: [2.4, 1.2, 0], fov: 42, creep: 0.05 }],
-  10: [{ pos: [24, 76, 270], look: [0, -22, 0], fov: 42 }, { pos: [8, 132, 250], look: [0, -30, 0], fov: 41, creep: 0.05 }],
+  10: [{ pos: [40, 70, 350], look: [0, -26, 0], fov: 42 }, { pos: [12, 120, 320], look: [0, -34, 0], fov: 41, creep: 0.05 }],
   11: [{ pos: [2.0, 2.4, 5.6], look: [0, 1.45, -1.0], fov: 43 }, { pos: [1.5, 2.0, 4.4], look: [0, 1.4, -1.2], fov: 41, creep: 0.07 }],
 };
 export const camAt = (id: number, f: number): Cam => {
@@ -116,4 +116,4 @@ export const dofAt = (f: number) => {
 };
 
 /** the world dims for the serious turn (the gas going up), 0 = normal */
-export const fadeAt = (f: number) => (f >= F(W.turn) && f < F(W.aman) ? smooth((f - F(W.turn)) / 16) * 0.75 : f >= F(W.aman) ? 0.75 * (1 - smooth((f - F(W.aman)) / 10)) : 0);
+export const fadeAt = (f: number) => (f >= F(W.turn) && f < F(W.aman) ? smooth((f - F(W.turn)) / 16) * 0.45 : f >= F(W.aman) ? 0.45 * (1 - smooth((f - F(W.aman)) / 10)) : 0);

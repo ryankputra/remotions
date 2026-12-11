@@ -129,6 +129,8 @@ export class World {
     // ---- the planet ----
     const planet = new THREE.Mesh(new THREE.SphereGeometry(R, 192, 96), twoTone(new THREE.MeshLambertMaterial({ map: planetTex() })));
     planet.position.set(0, -R, 0); planet.receiveShadow = true;
+    // the camera looks down at the top of the sphere, so tilt the map: the visible cap is Africa/Europe, not the ice pole
+    planet.rotation.set(THREE.MathUtils.degToRad(65), THREE.MathUtils.degToRad(-20), 0);
     R3.add(planet);
     // a dark backing sphere: nothing behind the horizon shows through
 
