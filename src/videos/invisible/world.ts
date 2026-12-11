@@ -156,7 +156,7 @@ export class World {
     // ---- the crowd: five instanced sheets of tiny people standing on the surface ----
     const geo = new THREE.PlaneGeometry(0.6, 1);
     const up = V(0, 1, 0), nrm = V(0, 0, 0), rt = V(0, 0, 0), up2 = V(0, 0, 0), m = new THREE.Matrix4();
-    const per = 900;
+    const per = 1400;
     for (let ti = 0; ti < 5; ti++) {
       const mat = new THREE.MeshBasicMaterial({ map: crowdTex(ti), alphaTest: 0.5, side: THREE.DoubleSide });
       const im = new THREE.InstancedMesh(geo, mat, per);
@@ -168,7 +168,7 @@ export class World {
         nrm.set(Math.cos(el) * Math.cos(a), Math.sin(el), Math.cos(el) * Math.sin(a)).normalize();
         rt.crossVectors(up, nrm); if (rt.lengthSq() < 1e-4) rt.set(1, 0, 0); rt.normalize();
         up2.crossVectors(nrm, rt).normalize();
-        const h = 1.05 + 0.35 * ((n * 0.7548776662) % 1);
+        const h = 1.55 + 0.4 * ((n * 0.7548776662) % 1);
         // leave the polar field clear for the near cast (their cards stand upright; instanced ones would lie flat there)
         const k = z > 0.965 ? 0 : 1;
         m.makeBasis(rt.clone().multiplyScalar(0.62 * h * k), up2.clone().multiplyScalar(h * k), nrm);
