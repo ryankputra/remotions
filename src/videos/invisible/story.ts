@@ -93,7 +93,8 @@ export const camAt = (id: number, f: number): Cam => {
   const k = glide(u);
   const c: Cam = { pos: mix3(A.pos, B.pos, k), look: mix3(A.look, B.look, k), fov: (A.fov ?? 40) + ((B.fov ?? 40) - (A.fov ?? 40)) * k, roll: (A.roll ?? 0) + ((B.roll ?? 0) - (A.roll ?? 0)) * k };
   if (B.creep) { // the last bit of the hold keeps pushing in
-    const p = Math.exp(-B.creep * Math.max(0, f - (s.a + (s.b - s.a) * 0.55)));
+    // a gentle push-in only: without the floor the exponential reaches the subject's chest by the end of a shot
+    const p = Math.max(0.84, Math.exp(-B.creep * Math.max(0, f - (s.a + (s.b - s.a) * 0.55))));
     c.pos = [c.look[0] + (c.pos[0] - c.look[0]) * p, c.look[1] + (c.pos[1] - c.look[1]) * p, c.look[2] + (c.pos[2] - c.look[2]) * p];
   }
   return c;
