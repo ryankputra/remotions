@@ -2,7 +2,8 @@
 // Drawn in a 1080 x 1920 SVG space, so it scales with the output. Every card sits in its own shot's frame
 // span (story.ts SHOTS), so a cut never clips a card in half.
 import React from "react";
-import { AbsoluteFill, continueRender, delayRender, staticFile, useCurrentFrame } from "remotion";
+import { AbsoluteFill, useCurrentFrame } from "remotion";
+import { SUBFONT_TTF } from "./font";
 import { SHOTS, fadeAt, clamp01, smooth } from "./story";
 
 const FONT = "SubFont, 'Arial Black', sans-serif";
@@ -10,14 +11,14 @@ const INK = "#1d1622";
 const CREAM = "#fff6d8";
 const RED = "#e2453c";
 
-// one font for every word on screen (Archivo Black); loaded once, before the first frame
-let fontAsked = false;
+// one font for every word on screen (Archivo Black), inlined as a data URI. FontFace.load() never settles in
+// render mode on this machine (and on the runner: delayRender timed out and every block died at ~frame 20), so the
+// family is declared in a plain CSS rule instead: no promise, nothing to wait for.
+const fontAsked = false as boolean;
 if (typeof document !== "undefined" && !fontAsked) {
-  fontAsked = true;
-  const h = delayRender("overlay font");
-  new FontFace("SubFont", `url(${staticFile("fonts/ArchivoBlack-Regular.ttf")})`).load()
-    .then((ff) => { (document.fonts as unknown as { add: (f: FontFace) => void }).add(ff); continueRender(h); })
-    .catch(() => continueRender(h));
+  const st = document.createElement("style");
+  st.textContent = `@font-face{font-family:SubFont;src:url(${SUBFONT_TTF}) format("truetype");font-display:block}`;
+  document.head.appendChild(st);
 }
 
 const ease = (x: number) => smooth(x);
