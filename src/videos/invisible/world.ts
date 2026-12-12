@@ -226,14 +226,14 @@ export class World {
 
     // ---- the sonic shockwave: three flat rings running out across the field ----
     for (let i = 0; i < 4; i++) {
-      const m = new THREE.Mesh(new THREE.RingGeometry(1, 1.13, 96),
+      const m = new THREE.Mesh(new THREE.RingGeometry(1, 1.2, 96),
         new THREE.MeshBasicMaterial({ color: new THREE.Color("#fff6d8"), transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
       m.rotation.x = -Math.PI / 2; m.position.y = 0.06; m.layers.set(NOINK); m.frustumCulled = false;
       this.rings.push(m); R3.add(m);
     }
     // ---- the station the wave reaches: a painted card floating above the field ----
     this.station = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: stationTex(), transparent: true, alphaTest: 0.4, side: THREE.DoubleSide }));
-    this.station.position.set(0, 11, -6); this.station.scale.set(11.5, 7.6, 1);
+    this.station.position.set(0, 15, -20); this.station.scale.set(13.5, 8.9, 1);
     this.station.layers.set(NOINK); this.station.frustumCulled = false; R3.add(this.station);
   }
 
@@ -343,7 +343,7 @@ export class World {
     // the station: only where the narration goes there, billboarded and bobbing a little
     this.station.visible = id === 10;
     this.station.quaternion.copy(cam.quaternion);
-    this.station.position.y = 11 + 0.4 * Math.sin(t * 1.1);
+    this.station.position.y = 15 + 0.4 * Math.sin(t * 1.1);
     // cast + effect cards
     const right = V(0, 0, 0).setFromMatrixColumn(cam.matrixWorld, 0);
     const st = stage(id, t, { pos: cam.position, right });

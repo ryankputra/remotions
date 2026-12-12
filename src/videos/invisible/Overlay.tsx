@@ -198,14 +198,13 @@ const Sonic: React.FC<{ f: number }> = ({ f }) => {
   const k2 = popK(f, a + 40) * fadeOut(f, b);
   return (
     <g>
-      <Chip f={f} a={a} b={b} text="GELOMBANG KEJUT SONIK" y={300} size={54} />
+      <Chip f={f} a={a} b={b} text="GELOMBANG KEJUT SONIK" y={300} size={46} />
       {k2 > 0 && (
         <g transform={`translate(540 1560) scale(${k2})`} opacity={Math.min(1, k2 * 1.4)}>
-          <rect x={-420} y={-70} width={840} height={140} rx={70} fill={CREAM} stroke={INK} strokeWidth={10} />
-          <text x={0} y={20} textAnchor="middle" fontFamily={FONT} fontSize={44} fill={INK}>SAMPAI STASIUN LUAR ANGKASA</text>
+          <rect x={-460} y={-70} width={920} height={140} rx={70} fill={CREAM} stroke={INK} strokeWidth={10} />
+          <text x={0} y={20} textAnchor="middle" fontFamily={FONT} fontSize={40} fill={INK}>SAMPAI STASIUN LUAR ANGKASA</text>
         </g>
       )}
-      <path d={`M 540 ${260} L 540 180`} stroke={CREAM} strokeWidth={12} strokeLinecap="round" opacity={Math.min(1, k * 1.5)} />
     </g>
   );
 };
