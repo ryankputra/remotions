@@ -72,7 +72,7 @@ def music(r):
         ci += 1
     # a little musicbox answer in the last section
     for k, n in enumerate(["C5", "E5", "D5", "C5"]):
-        tt = T.W["aman"] + 0.25 + k * 0.28
+        tt = T.W["komen"] + 0.2 + k * 0.28
         if tt < T.DUR - 0.1:
             place(out, pan(I.musicbox(NOTE[n], vel=0.28, r=r, dur=1.4), 0.2), tt, 1.0)
     return out
@@ -95,10 +95,12 @@ def boom(r):
 
 def sfx(r):
     out = np.zeros((2, N))
-    for i, tt in enumerate([4.15, 11.08, 16.39, 26.33, 26.9, 27.5]):
+    for i, tt in enumerate([T.W["semua"] + 0.25, T.W["serentak"] + 0.1, T.W["tekanan"] + 0.15,
+                            T.W["pohon"] + 0.15, T.W["belerang"] + 0.2, T.W["follow"] + 0.1]):
         if tt < T.DUR - 0.1:
-            place(out, pan(puff(r), -0.5 + 0.2 * i), tt, 0.5)
-    place(out, st(boom(r) * 0.8), T.W["turn"], 1.0)
+            place(out, pan(puff(r), -0.5 + 0.2 * i), tt, 0.42)
+    place(out, st(boom(r) * 0.40), T.W["ton"], 1.0)      # the giant 4-million-ton wave
+    place(out, st(boom(r) * 0.65), T.W["sonik"] + 0.05, 1.0)   # the sonic shockwave
     return out
 
 

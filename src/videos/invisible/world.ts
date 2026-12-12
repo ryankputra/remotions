@@ -13,6 +13,12 @@ import { Pool, Actor, Fx, stage, crowdTex, onGlobe } from "./cast";import { FPS,
 let kitP: Promise<Kit> | null = null;
 export const loadKit = () => (kitP ??= Promise.resolve({} as Kit));
 
+/** the gas, green at first and sulfur yellow once the smell arrives (shot.sulfur) */
+const GAS_IN = [new THREE.Color("#9fd98a"), new THREE.Color("#b7c02c")];
+const GAS_OUT = [new THREE.Color("#c8f0a8"), new THREE.Color("#f2ea7a")];
+const GAS_BUB = [new THREE.Color("#bdeea0"), new THREE.Color("#d6d756")];
+const FOG_SULFUR = new THREE.Color("#d9cf6a");
+
 const discTex = () => ctex("sunDisc", 128, 128, (g) => {
   const gr = g.createRadialGradient(64, 64, 58, 64, 64, 64); gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(1, "rgba(255,255,255,0)");
   g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
@@ -25,6 +31,34 @@ const haloTex = () => ctex("sunHalo", 256, 256, (g) => {
     const i = (y * 256 + x) * 4; im.data[i] = im.data[i + 1] = im.data[i + 2] = 255; im.data[i + 3] = Math.round(255 * Math.min(1, a));
   }
   g.putImageData(im, 0, 0);
+});
+
+/** the space station the shockwave reaches: a painted card, billboarded, floating above the polar field */
+const stationTex = () => ctex("station", 512, 340, (g, rnd) => {
+  const INK = "#1d1622";
+  g.lineJoin = "round";
+  const box = (x: number, y: number, w: number, h: number, fill: string, ol = 9) => {
+    g.beginPath(); g.rect(x, y, w, h); g.fillStyle = fill; g.fill(); g.lineWidth = ol; g.strokeStyle = INK; g.stroke();
+  };
+  // solar panels first, so the body inks over them
+  for (const s of [-1, 1]) {
+    const x = 256 + s * 156;
+    g.save(); g.translate(x, 168); g.rotate(s * 0.05);
+    g.beginPath(); g.rect(-118, -58, 236, 116); g.fillStyle = "#3f78c4"; g.fill(); g.lineWidth = 9; g.strokeStyle = INK; g.stroke();
+    g.strokeStyle = "rgba(29,22,34,0.45)"; g.lineWidth = 4;
+    for (let i = -2; i <= 2; i++) { g.beginPath(); g.moveTo(i * 47, -58); g.lineTo(i * 47, 58); g.stroke(); }
+    for (let i = -1; i <= 1; i++) { g.beginPath(); g.moveTo(-118, i * 38); g.lineTo(118, i * 38); g.stroke(); }
+    g.restore();
+  }
+  // a warm gold ring and the white body with a dark window band
+  g.beginPath(); g.ellipse(256, 168, 132, 46, 0, 0, Math.PI * 2); g.fillStyle = "rgba(242,182,50,0.9)"; g.fill(); g.lineWidth = 9; g.strokeStyle = INK; g.stroke();
+  box(148, 96, 216, 144, "#f7f5ef", 10);
+  box(176, 122, 160, 56, "#2e3a52", 8);
+  for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(196 + i * 60, 150, 12, 0, Math.PI * 2); g.fillStyle = i === 1 ? "#f2c94c" : "#8fc6e8"; g.fill(); }
+  // antenna and a blinking light
+  g.lineWidth = 8; g.strokeStyle = INK; g.beginPath(); g.moveTo(256, 96); g.lineTo(256, 56); g.stroke();
+  g.beginPath(); g.arc(256, 44, 20, 0, Math.PI * 2); g.fillStyle = rnd() > 0.5 ? "#e2453c" : "#f7f5ef"; g.fill(); g.lineWidth = 8; g.stroke();
+  box(148, 240, 216, 24, "#b9b2c6", 8);
 });
 
 // ---------------- the planet's paint: coarse continents, ink coastlines, beaches and ice ----------------
@@ -112,6 +146,8 @@ export class World {
   private clouds: THREE.Mesh[] = [];
   private gasIn: THREE.Mesh; private gasOut: THREE.Mesh;
   private bub: THREE.InstancedMesh;
+  private rings: THREE.Mesh[] = [];
+  private station: THREE.Mesh;
   private m4 = new THREE.Matrix4(); private v = new THREE.Vector3(); private sph = new THREE.Sphere();
   private sphere = new THREE.SphereGeometry(1, 48, 32);
 
@@ -187,6 +223,18 @@ export class World {
     const bmat = new THREE.MeshBasicMaterial({ color: new THREE.Color("#bdeea0"), transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
     this.bub = new THREE.InstancedMesh(this.sphere, bmat, 90);
     this.bub.layers.set(NOINK); this.bub.frustumCulled = false; R3.add(this.bub);
+
+    // ---- the sonic shockwave: three flat rings running out across the field ----
+    for (let i = 0; i < 4; i++) {
+      const m = new THREE.Mesh(new THREE.RingGeometry(1, 1.13, 96),
+        new THREE.MeshBasicMaterial({ color: new THREE.Color("#fff6d8"), transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+      m.rotation.x = -Math.PI / 2; m.position.y = 0.06; m.layers.set(NOINK); m.frustumCulled = false;
+      this.rings.push(m); R3.add(m);
+    }
+    // ---- the station the wave reaches: a painted card floating above the field ----
+    this.station = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: stationTex(), transparent: true, alphaTest: 0.4, side: THREE.DoubleSide }));
+    this.station.position.set(0, 11, -6); this.station.scale.set(11.5, 7.6, 1);
+    this.station.layers.set(NOINK); this.station.frustumCulled = false; R3.add(this.station);
   }
 
   private shotSun(id: number, sunAz: number, sunEl: number) {
@@ -211,6 +259,15 @@ export class World {
   update(id: number, f: number, cam: THREE.PerspectiveCamera, scene: THREE.Scene) {
     const s = SHOTS[id - 1], L = LIGHTS[s.light], K = LOOK[s.light];
     const c = camAt(id, f);
+    // gas and sulfur, blended across shots (used by the fog, the shell and the bubbles)
+    const u = Math.min(1, Math.max(0, (f - s.a) / Math.max(1, s.b - s.a)));
+    let g0 = s.gas, g1 = s.gas;
+    if (id > 1) g0 = SHOTS[id - 2].gas;
+    if (id < SHOTS.length) g1 = SHOTS[id].gas;
+    const grow = g0 + (g1 - g0) * u;
+    const s0 = id > 1 ? (SHOTS[id - 2].sulfur ?? 0) : (s.sulfur ?? 0);
+    const s1 = id < SHOTS.length ? (SHOTS[id].sulfur ?? 0) : (s.sulfur ?? 0);
+    const sul = s0 + (s1 - s0) * u;
     cam.position.set(...c.pos); cam.up.set(0, 1, 0); cam.lookAt(...c.look); cam.rotateZ(c.roll);
     cam.fov = c.fov; cam.near = 0.1; cam.far = 1600; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     cam.layers.enable(NOINK);
@@ -234,7 +291,7 @@ export class World {
     const e = K.sky.e.map((deg) => THREE.MathUtils.degToRad(deg));
     su.e.value.set(e[1], e[2], e[3], e[4]);
     this.sky.position.copy(cam.position);
-    untone(L.fog, this.fog.color); this.fog.near = s.fogNear ?? L.fogNear; this.fog.far = s.fogFar ?? L.fogFar;
+    untone(L.fog, this.fog.color); this.fog.color.lerp(FOG_SULFUR, 0.4 * sul); this.fog.near = s.fogNear ?? L.fogNear; this.fog.far = s.fogFar ?? L.fogFar;
     scene.fog = this.fog; scene.background = null;
     const showSun = s.light === "golden" || !!s.showSun;
     this.sunDisc.visible = this.sunHalo.visible = showSun;
@@ -249,31 +306,44 @@ export class World {
       m.lookAt(cam.position.x, m.position.y, cam.position.z);
       (m.material as THREE.MeshBasicMaterial).map = this.cloudMaps[s.light][i % 4];
     }
-    // gas: grows across the film (shot values, blended between shots)
-    let g0 = s.gas, g1 = s.gas;
-    if (id > 1) g0 = SHOTS[id - 2].gas;
-    if (id < SHOTS.length) g1 = SHOTS[id].gas;
-    const u = (f - s.a) / Math.max(1, s.b - s.a);
-    const grow = g0 + (g1 - g0) * Math.min(1, Math.max(0, u));
-    const gs = R * (1.0 + 0.5 * grow);
+    (this.gasIn.material as THREE.MeshBasicMaterial).color.lerpColors(GAS_IN[0], GAS_IN[1], sul);
+    (this.gasOut.material as THREE.MeshBasicMaterial).color.lerpColors(GAS_OUT[0], GAS_OUT[1], sul);
+    (this.bub.material as THREE.MeshBasicMaterial).color.lerpColors(GAS_BUB[0], GAS_BUB[1], sul);
+    const gs = R * (1.0 + 0.9 * grow);
     this.gasIn.scale.setScalar(gs * 0.92); this.gasOut.scale.setScalar(gs);
-    (this.gasIn.material as THREE.MeshBasicMaterial).opacity = 0.05 + 0.13 * grow;
-    (this.gasOut.material as THREE.MeshBasicMaterial).opacity = 0.03 + 0.12 * grow;
+    (this.gasIn.material as THREE.MeshBasicMaterial).opacity = 0.12 + 0.45 * grow;
+    (this.gasOut.material as THREE.MeshBasicMaterial).opacity = 0.03 + 0.14 * grow;
+    (this.gasIn.material as THREE.MeshBasicMaterial).color.lerpColors(GAS_IN[0], GAS_IN[1], sul);
+    (this.gasOut.material as THREE.MeshBasicMaterial).color.lerpColors(GAS_OUT[0], GAS_OUT[1], sul);
+    (this.bub.material as THREE.MeshBasicMaterial).color.lerpColors(GAS_BUB[0], GAS_BUB[1], sul);
     // bubbles rising off the crowd, looping
     const t = f / FPS;
     for (let i = 0; i < 90; i++) {
       const per = 3.2 + 1.6 * ((i * 0.618) % 1);
       const ph = ((t / per) + (i * 0.37) % 1) % 1;
-      const [bx, by, bz] = onGlobe(3 + 26 * ((i * 0.7548776662) % 1), i * 2.399963);
+      const [bx, by, bz] = onGlobe(9 + 20 * ((i * 0.7548776662) % 1), i * 2.399963);
       const rise = ph * 7;
-      const rad = 0.16 + 0.5 * ((i * 0.31) % 1) * (0.35 + 0.65 * grow);
+      const rad = 0.14 + 0.34 * ((i * 0.31) % 1) * (0.35 + 0.65 * grow);
       const fade = Math.sin(ph * Math.PI) * (0.35 + 0.65 * grow);
       this.m4.makeScale(rad * fade + 1e-4, rad * fade + 1e-4, rad * fade + 1e-4);
       this.m4.setPosition(bx + 1.4 * Math.sin(t * 0.9 + i) * ph, by + rise, bz + 1.4 * Math.cos(t * 0.8 + i) * ph);
       this.bub.setMatrixAt(i, this.m4);
     }
     this.bub.instanceMatrix.needsUpdate = true;
-    (this.bub.material as THREE.MeshBasicMaterial).opacity = 0.18 + 0.42 * grow;
+    (this.bub.material as THREE.MeshBasicMaterial).opacity = 0.10 + 0.18 * grow;
+    // shockwave: three rings run out across the field, then fade (the "gelombang kejut sonik")
+    const wt = id === 10 ? (f - s.a) / FPS : -1;
+    this.rings.forEach((m, i) => {
+      const k = wt < 0 ? 1.2 : Math.min(1.2, (wt - i * 0.45) / 3.4);
+      m.visible = k > 0 && k < 1;
+      if (!m.visible) return;
+      m.scale.setScalar(2.5 + 46 * Math.max(0, k));
+      (m.material as THREE.MeshBasicMaterial).opacity = 0.85 * Math.pow(1 - Math.max(0, k), 1.1);
+    });
+    // the station: only where the narration goes there, billboarded and bobbing a little
+    this.station.visible = id === 10;
+    this.station.quaternion.copy(cam.quaternion);
+    this.station.position.y = 11 + 0.4 * Math.sin(t * 1.1);
     // cast + effect cards
     const right = V(0, 0, 0).setFromMatrixColumn(cam.matrixWorld, 0);
     const st = stage(id, t, { pos: cam.position, right });

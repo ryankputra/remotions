@@ -200,36 +200,43 @@ export const stage = (id: number, t: number, cam: CamInfo): Stage => {
       crowd(22, "nervous");
       break;
     }
-    case 2: { // one person: how much gas that is
-      hero({ mode: "stand", expr: t > W.satu ? "shock" : "nervous", tilt: 2 + 2 * Math.sin(t * 5), lift: 58, lookUp: 0.2 });
+    case 2: { // "pada detik yang sama": everybody lets go at once
+      hero({ mode: "stand", expr: t > W.semua + 0.2 ? "shock" : "nervous", lift: 58 }, 0);
+      crowd(24, "nervous", 54);
+      for (let i = 0; i < 6; i++) puff(i, W.semua + 0.25 + 0.18 * i, 3 + i * 0.7, 0.5 + i * 0.9, 0.7 + 0.2 * hh(i, 2));
+      break;
+    }
+    case 3: { // one person: about half a litre of gas a day
+      hero({ mode: "stand", expr: "shock", tilt: 2 + 2 * Math.sin(t * 5), lift: 58, lookUp: 0.2 }, 0);
       crowd(8, "nervous");
       break;
     }
-    case 3: { // 8 billion of them
+    case 4: { // 8 billion of them, all at once
       crowd(30, "nervous", 54);
       hero({ mode: "stand", expr: "nervous", lift: 58 }, 0);
       break;
     }
-    case 4: case 5: case 6: case 10: break; // planet-wide shots: the instanced crowd carries it
-    case 7: { // what the gas is made of
-      crowd(26, "grin", 58);
-      hero({ mode: "stand", expr: "grin", lift: 58 }, 0);
+    case 5: case 8: case 9: case 10: break; // planet-wide shots: the instanced crowd carries it
+    case 6: { // the local pressure spikes
+      crowd(18, "nervous", 52);
+      hero({ mode: "stand", expr: "shock", tilt: 4, lift: 56, lookUp: 0.3 }, 0);
+      for (let i = 0; i < 8; i++) puff(i, W.tekanan + 0.3 + 0.2 * i, 3 + i * 0.9, 1.1 + i * 0.8, 0.8 + 0.25 * hh(i, 3));
       break;
     }
-    case 8: { // only a third of them carry the methane makers
-      crowd(26, "nervous", 54);
-      hero({ mode: "stand", expr: "shock", lift: 58, lookUp: 0.3 }, 0);
+    case 7: { // trees down, windows crack: the crowd ducks in the wind
+      crowd(14, "shock", 50);
+      hero({ mode: "stand", expr: "shock", tilt: 6 + 2 * Math.sin(t * 7), lift: 52, look: -0.3 }, 0);
+      for (let i = 0; i < 12; i++) puff(i, W.pohon + 0.2 + 0.16 * i, 3.5 + i * 0.6, 2.2 + i * 0.55, 0.6 + 0.2 * hh(i, 5));
       break;
     }
-    case 9: { // the sound: low, long, everywhere
-      crowd(30, "dazed", 50);
-      hero({ mode: "stand", expr: "nervous", tilt: 3, lift: 52, look: -0.2 }, 0);
-      for (let i = 0; i < 10; i++) puff(i, W.hz + 0.35 * i, 3 + i * 0.8, i * 0.7, 0.8 + 0.2 * hh(i, 2));
-      break;
-    }
-    case 11: { // the twist: the planet is fine, and so are you
+    case 11: { // follow: the hero turns to the viewer and waves
       hero({ mode: "stand", expr: "grin", wave: q(Math.sin(t * 8), 20), lift: 58 }, 0);
       crowd(20, "grin", 58);
+      break;
+    }
+    case 12: { // comment: who donated the most gas?
+      hero({ mode: "stand", expr: "grin", wave: q(Math.sin(t * 8), 20), lift: 58 }, 0);
+      crowd(16, "grin", 58);
       break;
     }
   }

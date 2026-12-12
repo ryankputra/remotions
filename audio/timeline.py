@@ -9,16 +9,16 @@ fr = lambda f: f / FPS
 
 # the narrator's phrase starts (s), from silencedetect on the mp3
 W = {
-    "satu": 1.48, "flash": 4.15, "miliar": 7.14, "hitung": 11.08, "juta": 13.65,
-    "kolam": 16.39, "campur": 19.56, "sepertiga": 21.70, "hz": 26.33, "turn": 32.22, "aman": 36.04,
+    "semua": 4.10, "hari": 6.90, "serentak": 10.85, "ton": 13.50, "tekanan": 16.80,
+    "pohon": 19.35, "belerang": 21.75, "parah": 24.85, "sonik": 27.40, "follow": 31.85, "komen": 35.10,
 }
 
 # score sections (s): name, start, end, level
 SECTIONS = [
-    ("hook", 0.0, 4.15, 0.72),
-    ("build", 4.15, 13.65, 0.85),
-    ("wide", 13.65, 21.70, 0.9),
-    ("count", 21.70, 32.22, 0.85),
-    ("turn", 32.22, 36.04, 0.72),
-    ("end", 36.04, DUR, 0.95),
+    ("hook", 0.0, 4.10, 0.72),
+    ("half", 4.10, 13.50, 0.82),
+    ("ton", 13.50, 16.80, 0.9),
+    ("blast", 16.80, 24.85, 0.85),
+    ("sonic", 24.85, 31.85, 0.78),
+    ("end", 31.85, DUR, 0.95),
 ]
