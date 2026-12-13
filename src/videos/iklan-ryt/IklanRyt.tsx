@@ -141,7 +141,7 @@ const Line: React.FC<{
         const s = start + i * stagger;
         const p = enter(frame, s, 14);
         const y = interpolate(p, [0, 1], [46, 0]);
-        const o = interpolate(p, [0, 0.55], [0, 1]);
+        const o = interpolate(p, [0, 0.55], [0, 1], cl);
         return (
           <span
             key={`${w.t}-${i}`}
@@ -154,7 +154,6 @@ const Line: React.FC<{
               textShadow: w.hi ? "0 0 42px rgba(56,189,248,0.55)" : "0 12px 40px rgba(2,6,16,0.6)",
               transform: `translateY(${y}px)`,
               opacity: o,
-              filter: `blur(${(1 - o) * 10}px)`,
               display: "inline-block",
             }}
           >
