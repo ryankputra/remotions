@@ -132,7 +132,7 @@ const Line: React.FC<{
     >
       {words.map((w, i) => {
         const s = start + i * stagger;
-        const p = spring({ frame: frame - s, fps: FPS, config: { damping: 200, mass: 0.8 } });
+        const p = spring({ frame: frame - s, fps: FPS, durationInFrames: 14, config: { damping: 200, mass: 0.8 } });
         const y = interpolate(p, [0, 1], [46, 0]);
         const o = interpolate(p, [0, 0.55], [0, 1]);
         return (
@@ -197,7 +197,7 @@ const PhotoScroll: React.FC<{ frame: number }> = ({ frame }) => {
 };
 
 const Phone: React.FC<{ frame: number; screenW: number; screenH: number }> = ({ frame, screenW, screenH }) => {
-  const enter = spring({ frame: frame - (T.mainIn + 10), fps: FPS, config: { damping: 200, mass: 0.9 } });
+  const enter = spring({ frame: frame - (T.mainIn + 10), fps: FPS, durationInFrames: 26, config: { damping: 200, mass: 0.9 } });
   const exit = interpolate(frame, [T.mainOut - 28, T.mainOut + 6], [0, 1], { ...cl, easing: Easing.in(Easing.cubic) });
   const scale = interpolate(enter, [0, 1], [0.84, 1]) * interpolate(exit, [0, 1], [1, 0.9]);
   const rotY = interpolate(enter, [0, 1], [18, 0]);
@@ -239,7 +239,7 @@ const Phone: React.FC<{ frame: number; screenW: number; screenH: number }> = ({ 
 /* ------------------------------------------------------------------ chip + pills */
 
 const Chip: React.FC<{ frame: number; at: number; label: string }> = ({ frame, at, label }) => {
-  const s = spring({ frame: frame - at, fps: FPS, config: { damping: 14, mass: 0.6 } });
+  const s = spring({ frame: frame - at, fps: FPS, durationInFrames: 16, config: { damping: 14, mass: 0.6 } });
   const pulse = 0.5 + Math.sin(frame / 12) * 0.5;
 
   return (
@@ -287,7 +287,7 @@ const PILLS = [
 const Pills: React.FC<{ frame: number }> = ({ frame }) => (
   <div style={{ position: "absolute", left: 92, top: 1566, display: "flex", flexDirection: "column", gap: 10 }}>
     {PILLS.map((p, i) => {
-      const s = spring({ frame: frame - p.at, fps: FPS, config: { damping: 18, mass: 0.7 } });
+      const s = spring({ frame: frame - p.at, fps: FPS, durationInFrames: 18, config: { damping: 18, mass: 0.7 } });
       const active = i < PILLS.length - 1 ? frame >= PILLS[i + 1].at : frame >= p.at + 10;
       const fadeOut = interpolate(frame, [T.mainOut - 12, T.mainOut + 6], [1, 0], cl);
 
@@ -331,7 +331,7 @@ const Pills: React.FC<{ frame: number }> = ({ frame }) => (
 /* ------------------------------------------------------------------ scenes */
 
 const Hook: React.FC<{ frame: number }> = ({ frame }) => {
-  const inn = spring({ frame: frame - 2, fps: FPS, config: { damping: 200, mass: 0.8 } });
+  const inn = spring({ frame: frame - 2, fps: FPS, durationInFrames: 22, config: { damping: 200, mass: 0.8 } });
   const out = interpolate(frame, [T.hookOut - 10, T.hookOut + 4], [0, 1], { ...cl, easing: Easing.in(Easing.cubic) });
   const push = interpolate(frame, [0, T.hookOut], [1, 1.06], cl);
   const line = rise(frame, 10, 18);
@@ -429,7 +429,7 @@ const Main: React.FC<{ frame: number }> = ({ frame }) => {
 const Kinetic: React.FC<{ frame: number }> = ({ frame }) => {
   if (frame < T.kineticIn - 6 || frame > T.kineticOut + 10) return null;
 
-  const s = spring({ frame: frame - T.kineticIn, fps: FPS, config: { damping: 200, mass: 0.85 } });
+  const s = spring({ frame: frame - T.kineticIn, fps: FPS, durationInFrames: 20, config: { damping: 200, mass: 0.85 } });
   const out = interpolate(frame, [T.kineticOut - 9, T.kineticOut], [0, 1], { ...cl, easing: Easing.in(Easing.cubic) });
   const sweep = interpolate(frame, [T.kineticIn + 18, T.kineticIn + 34], [0, 1], { ...cl, easing: Easing.out(Easing.cubic) });
   const shine = interpolate(frame, [T.kineticIn + 8, T.kineticOut - 4], [-40, 140], cl);
@@ -516,7 +516,7 @@ const Kinetic: React.FC<{ frame: number }> = ({ frame }) => {
 const Closing: React.FC<{ frame: number }> = ({ frame }) => {
   if (frame < T.closeIn - 4) return null;
 
-  const s = spring({ frame: frame - T.closeIn + 4, fps: FPS, config: { damping: 200, mass: 0.8 } });
+  const s = spring({ frame: frame - T.closeIn + 4, fps: FPS, durationInFrames: 22, config: { damping: 200, mass: 0.8 } });
   const glow = 0.6 + Math.sin((frame - T.closeIn) / 9) * 0.4;
   const zoom = interpolate(frame, [T.closeIn, TOTAL], [1, 1.03], cl);
 
