@@ -1,6 +1,6 @@
 import React from "react";
-import { AbsoluteFill, Audio, Easing, Img, interpolate, spring, staticFile, useCurrentFrame } from "remotion";
-import { C, F, FPS, TOTAL, T } from "./theme";
+import { AbsoluteFill, Audio, Easing, Img, interpolate, staticFile, useCurrentFrame } from "remotion";
+import { C, F, TOTAL, T } from "./theme";
 import { useBrandFonts } from "./fonts";
 
 /* ------------------------------------------------------------------ helpers */
@@ -9,6 +9,13 @@ const cl = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 
 const rise = (frame: number, start: number, dur = 16): number =>
   interpolate(frame, [start, start + dur], [0, 1], { ...cl, easing: Easing.out(Easing.cubic) });
+
+// Frame-based, not spring-based: a spring's progress depended on the render host, which left the
+// headline still blurred on the runner after it was crisp here. This settles at the same frame anywhere.
+const enter = (frame: number, start: number, dur = 14): number => {
+  const t = interpolate(frame, [start, start + dur], [0, 1], { ...cl, easing: Easing.out(Easing.cubic) });
+  return t + 0.05 * Math.sin(Math.PI * t);
+};
 
 /* ------------------------------------------------------------------ backdrop */
 
@@ -132,7 +139,7 @@ const Line: React.FC<{
     >
       {words.map((w, i) => {
         const s = start + i * stagger;
-        const p = spring({ frame: frame - s, fps: FPS, durationInFrames: 14, config: { damping: 200, mass: 0.8 } });
+        const p = enter(frame, s, 14);
         const y = interpolate(p, [0, 1], [46, 0]);
         const o = interpolate(p, [0, 0.55], [0, 1]);
         return (
@@ -197,12 +204,12 @@ const PhotoScroll: React.FC<{ frame: number }> = ({ frame }) => {
 };
 
 const Phone: React.FC<{ frame: number; screenW: number; screenH: number }> = ({ frame, screenW, screenH }) => {
-  const enter = spring({ frame: frame - (T.mainIn + 10), fps: FPS, durationInFrames: 26, config: { damping: 200, mass: 0.9 } });
+  const pop = enter(frame, T.mainIn + 10, 26);
   const exit = interpolate(frame, [T.mainOut - 28, T.mainOut + 6], [0, 1], { ...cl, easing: Easing.in(Easing.cubic) });
-  const scale = interpolate(enter, [0, 1], [0.84, 1]) * interpolate(exit, [0, 1], [1, 0.9]);
-  const rotY = interpolate(enter, [0, 1], [18, 0]);
-  const rotX = interpolate(enter, [0, 1], [-7, 0]);
-  const opacity = interpolate(enter, [0, 0.4], [0, 1]) * (1 - exit);
+  const scale = interpolate(pop, [0, 1], [0.84, 1]) * interpolate(exit, [0, 1], [1, 0.9]);
+  const rotY = interpolate(pop, [0, 1], [18, 0]);
+  const rotX = interpolate(pop, [0, 1], [-7, 0]);
+  const opacity = interpolate(pop, [0, 0.4], [0, 1]) * (1 - exit);
   const floatY = Math.sin(frame / 26) * 9;
 
   return (
@@ -239,7 +246,7 @@ const Phone: React.FC<{ frame: number; screenW: number; screenH: number }> = ({ 
 /* ------------------------------------------------------------------ chip + pills */
 
 const Chip: React.FC<{ frame: number; at: number; label: string }> = ({ frame, at, label }) => {
-  const s = spring({ frame: frame - at, fps: FPS, durationInFrames: 16, config: { damping: 14, mass: 0.6 } });
+  const s = enter(frame, at, 16);
   const pulse = 0.5 + Math.sin(frame / 12) * 0.5;
 
   return (
@@ -287,7 +294,7 @@ const PILLS = [
 const Pills: React.FC<{ frame: number }> = ({ frame }) => (
   <div style={{ position: "absolute", left: 92, top: 1566, display: "flex", flexDirection: "column", gap: 10 }}>
     {PILLS.map((p, i) => {
-      const s = spring({ frame: frame - p.at, fps: FPS, durationInFrames: 18, config: { damping: 18, mass: 0.7 } });
+      const s = enter(frame, p.at, 18);
       const active = i < PILLS.length - 1 ? frame >= PILLS[i + 1].at : frame >= p.at + 10;
       const fadeOut = interpolate(frame, [T.mainOut - 12, T.mainOut + 6], [1, 0], cl);
 
@@ -331,7 +338,7 @@ const Pills: React.FC<{ frame: number }> = ({ frame }) => (
 /* ------------------------------------------------------------------ scenes */
 
 const Hook: React.FC<{ frame: number }> = ({ frame }) => {
-  const inn = spring({ frame: frame - 2, fps: FPS, durationInFrames: 22, config: { damping: 200, mass: 0.8 } });
+  const inn = enter(frame, 2, 22);
   const out = interpolate(frame, [T.hookOut - 10, T.hookOut + 4], [0, 1], { ...cl, easing: Easing.in(Easing.cubic) });
   const push = interpolate(frame, [0, T.hookOut], [1, 1.06], cl);
   const line = rise(frame, 10, 18);
@@ -429,7 +436,7 @@ const Main: React.FC<{ frame: number }> = ({ frame }) => {
 const Kinetic: React.FC<{ frame: number }> = ({ frame }) => {
   if (frame < T.kineticIn - 6 || frame > T.kineticOut + 10) return null;
 
-  const s = spring({ frame: frame - T.kineticIn, fps: FPS, durationInFrames: 20, config: { damping: 200, mass: 0.85 } });
+  const s = enter(frame, T.kineticIn, 20);
   const out = interpolate(frame, [T.kineticOut - 9, T.kineticOut], [0, 1], { ...cl, easing: Easing.in(Easing.cubic) });
   const sweep = interpolate(frame, [T.kineticIn + 18, T.kineticIn + 34], [0, 1], { ...cl, easing: Easing.out(Easing.cubic) });
   const shine = interpolate(frame, [T.kineticIn + 8, T.kineticOut - 4], [-40, 140], cl);
@@ -516,7 +523,7 @@ const Kinetic: React.FC<{ frame: number }> = ({ frame }) => {
 const Closing: React.FC<{ frame: number }> = ({ frame }) => {
   if (frame < T.closeIn - 4) return null;
 
-  const s = spring({ frame: frame - T.closeIn + 4, fps: FPS, durationInFrames: 22, config: { damping: 200, mass: 0.8 } });
+  const s = enter(frame, T.closeIn + 4, 22);
   const glow = 0.6 + Math.sin((frame - T.closeIn) / 9) * 0.4;
   const zoom = interpolate(frame, [T.closeIn, TOTAL], [1, 1.03], cl);
 
