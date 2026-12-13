@@ -1,0 +1,172 @@
+# Render satu komposisi apa pun di repo ini, dipanggil manual dari tab Actions.
+# Dipakai untuk iklan Ry-ITSolutions: komposisi bisa dipilih, jumlah frame diisi,
+# render dipecah jadi banyak blok kecil (runner tanpa GPU, swangle) lalu disatukan.
+# Hasil: artifact "ad-video" + release publik "ad-<nomor run>" supaya bisa diunduh tanpa login.
+name: Render ad
+
+on:
+  workflow_dispatch:
+    inputs:
+      composition:
+        description: 'ID komposisi (lihat src/Root.tsx)'
+        required: true
+        default: 'InvisibleShort'
+      total_frames:
+        description: 'Total frame (durasi detik x fps)'
+        required: true
+        default: '1183'
+      block_frames:
+        description: 'Frame per blok (kecil = tahan gagal, tapi lebih banyak job)'
+        required: true
+        default: '60'
+      audio:
+        description: 'Path audio relatif di repo; kosongkan untuk video tanpa suara'
+        required: false
+        default: 'audio/mix.wav'
+      max_blocks:
+        description: 'Batas jumlah blok (pengaman biaya menit Actions)'
+        required: true
+        default: '40'
+
+permissions:
+  contents: write   # job assemble menerbitkan video sebagai release asset
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.calc.outputs.matrix }}
+      blocks: ${{ steps.calc.outputs.blocks }}
+      check: ${{ steps.calc.outputs.check }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Hitung blok render
+        id: calc
+        env:
+          TOTAL: ${{ inputs.total_frames }}
+          BLOCK: ${{ inputs.block_frames }}
+          MAXB: ${{ inputs.max_blocks }}
+        run: |
+          python3 - <<'PY'
+          import json, math, os
+          total = int(os.environ["TOTAL"]); block = int(os.environ["BLOCK"]); maxb = int(os.environ["MAXB"])
+          if total <= 0 or block <= 0:
+              raise SystemExit("total_frames dan block_frames harus > 0")
+          blocks = math.ceil(total / block)
+          if blocks > maxb:
+              raise SystemExit(f"{blocks} blok > batas {maxb}. Perbesar block_frames atau naikkan max_blocks dengan sadar.")
+          m = {"idx": list(range(blocks))}
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write("matrix=" + json.dumps(m) + "\n")
+              f.write(f"blocks={blocks}\n")
+              f.write(f"check={total}x{block}=blok{blocks}\n")
+          print(f"total={total} block={block} blocks={blocks}")
+          PY
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Pastikan komposisi ada
+        env:
+          COMP: ${{ inputs.composition }}
+        run: |
+          npx remotion compositions src/index.ts | tee comps.txt
+          grep -q "$COMP" comps.txt || { echo "komposisi '$COMP' tidak ada di src/Root.tsx"; exit 1; }
+
+  render:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Render blok ${{ matrix.idx }}
+        env:
+          IDX: ${{ matrix.idx }}
+          COMP: ${{ inputs.composition }}
+          TOTAL: ${{ inputs.total_frames }}
+          BLOCK: ${{ inputs.block_frames }}
+        run: |
+          printf -v P '%02d' $IDX
+          START=$((IDX * BLOCK))
+          END=$((START + BLOCK - 1))
+          if [ "$END" -ge "$TOTAL" ]; then END=$((TOTAL - 1)); fi
+          echo "blok $P: frame $START-$END"
+          mkdir -p out
+          for try in 1 2 3; do
+            echo "=== percobaan $try $(date -u +%H:%M:%S) ===" | tee -a "render-$P.log"
+            npx remotion render src/index.ts "$COMP" "out/part-$P.mp4" \
+              --gl=swangle --concurrency=3 --timeout=900000 --frames="$START-$END" 2>&1 | tee -a "render-$P.log"
+            if [ "${PIPESTATUS[0]}" -eq 0 ] && [ -s "out/part-$P.mp4" ]; then exit 0; fi
+            echo "percobaan $try gagal $(date -u +%H:%M:%S)" | tee -a "render-$P.log"
+            rm -f "out/part-$P.mp4"
+          done
+          exit 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ad-part-${{ matrix.idx }}
+          path: |
+            out/part-*.mp4
+            render-*.log
+          retention-days: 3
+          if-no-files-found: warn
+
+  assemble:
+    needs: [plan, render]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ad-part-*
+          path: parts
+      - name: Satukan blok dan gabung audio
+        env:
+          TOTAL: ${{ inputs.total_frames }}
+          AUDIO: ${{ inputs.audio }}
+        run: |
+          command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y ffmpeg; }
+          # urutkan menurut nomor blok (part-00, part-01, ...), bukan menurut jalur folder
+          LIST=$(find parts -name 'part-*.mp4' | awk -F/ '{print $NF"\t"$0}' | sort | cut -f2)
+          N=$(echo "$LIST" | wc -l)
+          echo "blok terunduh: $N (seharusnya ${{ needs.plan.outputs.blocks }})"
+          if [ "$N" -ne "${{ needs.plan.outputs.blocks }}" ]; then echo "ada blok yang gagal"; exit 1; fi
+          echo "$LIST" | sed "s|^|file '|; s|$|'|" > concat.txt
+          mkdir -p renders
+          if [ -n "$AUDIO" ] && [ -f "$AUDIO" ]; then
+            echo "menggabung dengan audio $AUDIO"
+            ffmpeg -y -f concat -safe 0 -i concat.txt -i "$AUDIO" \
+              -map 0:v:0 -map 1:a:0 -c:v libx264 -crf 16 -preset medium -pix_fmt yuv420p -r 30 \
+              -c:a aac -b:a 192k -shortest renders/iklan.mp4
+          else
+            echo "tanpa audio (file '$AUDIO' tidak ada atau kosong)"
+            ffmpeg -y -f concat -safe 0 -i concat.txt -map 0:v:0 \
+              -c:v libx264 -crf 16 -preset medium -pix_fmt yuv420p -r 30 renders/iklan.mp4
+          fi
+          FRAMES=$(ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=nb_read_frames -of default=nw=1:nk=1 renders/iklan.mp4)
+          echo "frame hasil: $FRAMES (diminta $TOTAL)"
+          ffprobe -v error -show_entries format=duration,size -of default=nw=1 renders/iklan.mp4
+          test "$FRAMES" -ge "$TOTAL"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ad-video
+          path: renders/iklan.mp4
+          retention-days: 14
+      - name: Terbitkan tautan unduhan publik
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "ad-${{ github.run_number }}" renders/iklan.mp4 \
+            --title "Iklan ${{ inputs.composition }} (run ${{ github.run_number }})" \
+            --notes "komposisi: ${{ inputs.composition }}, frame: ${{ inputs.total_frames }}, commit: ${{ github.sha }}" \
+          || gh release upload "ad-${{ github.run_number }}" renders/iklan.mp4 --clobber
